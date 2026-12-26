@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vlasov-classical"
+version = "1.0.0"
+description = "High-order, positivity-preserving, locally conservative classical 1D1V Vlasov-Poisson solver"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24,<3",
+    "scipy>=1.10,<2",
+    "matplotlib>=3.7,<4",
+    "numba>=0.61,<1",
+]
+
+[tool.setuptools.packages.find]
+include = ["src*"]

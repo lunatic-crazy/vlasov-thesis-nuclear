@@ -1,0 +1,720 @@
+{
+  "case": "nonlinear_landau",
+  "horizon": 40.0,
+  "base_grid": "256x2048",
+  "scheme": "mp7+rkn4",
+  "field_converged": true,
+  "invariants_and_positivity_ok": false,
+  "classical_strict_d0_converged": false,
+  "classical_relative_dg_converged": false,
+  "comparisons": {
+    "domain": {
+      "max_complex_mode_rel_diff": 7.211741258079318e-09,
+      "max_field_rms_rel_diff": 3.291051831319664e-08,
+      "initial_mapping_floor_d0": 1.929130003265624e-18,
+      "snapshot_d0": [
+        1.929130003265624e-18,
+        3.630827474671019e-15,
+        4.957992858815103e-15,
+        5.589300789139132e-15,
+        6.053808065584734e-15,
+        6.4263219045668605e-15,
+        9.043223784465912e-15,
+        1.5426397280961851e-12,
+        1.8044844644473784e-05
+      ],
+      "max_d0": 1.8044844644473784e-05,
+      "snapshot_dg": [
+        1.929130003265624e-18,
+        2.740712374833831e-15,
+        3.7527474914387905e-15,
+        4.231376376764054e-15,
+        4.581601026297223e-15,
+        4.860422265435983e-15,
+        6.830607253270733e-15,
+        1.1599275116269156e-12,
+        1.3452851869820967e-05
+      ],
+      "max_dg": 1.3452851869820967e-05,
+      "prefix_checks": [
+        {
+          "t": 0.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": true,
+          "classical_strict_d0_converged": true,
+          "classical_relative_dg_converged": true
+        },
+        {
+          "t": 5.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": true,
+          "classical_strict_d0_converged": true,
+          "classical_relative_dg_converged": true
+        },
+        {
+          "t": 10.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": true,
+          "classical_strict_d0_converged": true,
+          "classical_relative_dg_converged": true
+        },
+        {
+          "t": 15.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": true,
+          "classical_strict_d0_converged": true,
+          "classical_relative_dg_converged": true
+        },
+        {
+          "t": 20.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": true,
+          "classical_strict_d0_converged": true,
+          "classical_relative_dg_converged": true
+        },
+        {
+          "t": 25.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": true,
+          "classical_strict_d0_converged": true,
+          "classical_relative_dg_converged": true
+        },
+        {
+          "t": 30.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": true,
+          "classical_strict_d0_converged": true,
+          "classical_relative_dg_converged": true
+        },
+        {
+          "t": 35.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": false,
+          "classical_strict_d0_converged": false,
+          "classical_relative_dg_converged": false
+        },
+        {
+          "t": 40.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": false,
+          "classical_strict_d0_converged": false,
+          "classical_relative_dg_converged": false
+        }
+      ]
+    },
+    "space": {
+      "max_complex_mode_rel_diff": 2.413233650520728e-05,
+      "max_field_rms_rel_diff": 2.8157868202617707e-05,
+      "initial_mapping_floor_d0": 1.8824717398290544e-05,
+      "snapshot_d0": [
+        1.8824717398290544e-05,
+        2.7836010007758696e-05,
+        3.1338002926428255e-05,
+        3.545003371618734e-05,
+        5.406526662996266e-05,
+        0.0004498636408183994,
+        0.0017765040007400622,
+        0.0040829159903841465,
+        0.0070916248689074654
+      ],
+      "max_d0": 0.0070916248689074654,
+      "snapshot_dg": [
+        1.8824717398290544e-05,
+        2.1011862798539305e-05,
+        2.371998465453894e-05,
+        2.6837401721991207e-05,
+        4.091726184975896e-05,
+        0.00034024409052106565,
+        0.0013418154300274365,
+        0.0030698914558951046,
+        0.005285922680311486
+      ],
+      "max_dg": 0.005285922680311486,
+      "prefix_checks": [
+        {
+          "t": 0.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": true,
+          "classical_strict_d0_converged": true,
+          "classical_relative_dg_converged": true
+        },
+        {
+          "t": 5.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": true,
+          "classical_strict_d0_converged": true,
+          "classical_relative_dg_converged": true
+        },
+        {
+          "t": 10.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": true,
+          "classical_strict_d0_converged": true,
+          "classical_relative_dg_converged": true
+        },
+        {
+          "t": 15.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": true,
+          "classical_strict_d0_converged": true,
+          "classical_relative_dg_converged": true
+        },
+        {
+          "t": 20.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": true,
+          "classical_strict_d0_converged": true,
+          "classical_relative_dg_converged": true
+        },
+        {
+          "t": 25.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": true,
+          "classical_strict_d0_converged": true,
+          "classical_relative_dg_converged": true
+        },
+        {
+          "t": 30.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": true,
+          "classical_strict_d0_converged": true,
+          "classical_relative_dg_converged": true
+        },
+        {
+          "t": 35.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": false,
+          "classical_strict_d0_converged": false,
+          "classical_relative_dg_converged": false
+        },
+        {
+          "t": 40.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": false,
+          "classical_strict_d0_converged": false,
+          "classical_relative_dg_converged": false
+        }
+      ]
+    },
+    "time": {
+      "max_complex_mode_rel_diff": 5.8142323143736114e-05,
+      "max_field_rms_rel_diff": 6.269327220545859e-05,
+      "initial_mapping_floor_d0": 3.618302264269128e-35,
+      "snapshot_d0": [
+        3.618302264269128e-35,
+        8.241574162943665e-09,
+        2.5782862588901975e-07,
+        3.209120148772671e-06,
+        2.8988194743277766e-05,
+        0.0003575037546139827,
+        0.0019450573858856574,
+        0.004198791352304756,
+        0.005683942707503946
+      ],
+      "max_d0": 0.005683942707503946,
+      "snapshot_dg": [
+        3.618302264269128e-35,
+        6.221111978217939e-09,
+        1.9515270749650413e-07,
+        2.4294622670026375e-06,
+        2.1938647488097365e-05,
+        0.000270391933195387,
+        0.0014692244479279234,
+        0.0031573901017154606,
+        0.004238468087613138
+      ],
+      "max_dg": 0.004238468087613138,
+      "prefix_checks": [
+        {
+          "t": 0.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": true,
+          "classical_strict_d0_converged": true,
+          "classical_relative_dg_converged": true
+        },
+        {
+          "t": 5.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": true,
+          "classical_strict_d0_converged": true,
+          "classical_relative_dg_converged": true
+        },
+        {
+          "t": 10.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": true,
+          "classical_strict_d0_converged": true,
+          "classical_relative_dg_converged": true
+        },
+        {
+          "t": 15.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": true,
+          "classical_strict_d0_converged": true,
+          "classical_relative_dg_converged": true
+        },
+        {
+          "t": 20.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": true,
+          "classical_strict_d0_converged": true,
+          "classical_relative_dg_converged": true
+        },
+        {
+          "t": 25.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": true,
+          "classical_strict_d0_converged": true,
+          "classical_relative_dg_converged": true
+        },
+        {
+          "t": 30.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": true,
+          "classical_strict_d0_converged": true,
+          "classical_relative_dg_converged": true
+        },
+        {
+          "t": 35.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": false,
+          "classical_strict_d0_converged": false,
+          "classical_relative_dg_converged": false
+        },
+        {
+          "t": 40.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": false,
+          "classical_strict_d0_converged": false,
+          "classical_relative_dg_converged": false
+        }
+      ]
+    },
+    "velocity": {
+      "max_complex_mode_rel_diff": 5.6110337270715286e-05,
+      "max_field_rms_rel_diff": 8.188101419139354e-05,
+      "initial_mapping_floor_d0": 6.271905398905262e-06,
+      "snapshot_d0": [
+        6.271905398905262e-06,
+        8.119044323454462e-06,
+        1.0118390697064889e-05,
+        1.8882089258037657e-05,
+        0.0003235517426552759,
+        0.004608593230362158,
+        0.025799563371162668,
+        0.045863172179419785,
+        0.0385575912443929
+      ],
+      "max_d0": 0.045863172179419785,
+      "snapshot_dg": [
+        6.271905398905262e-06,
+        6.12862196430463e-06,
+        7.658698404702838e-06,
+        1.4294674617739442e-05,
+        0.0002448677279577478,
+        0.003485386139881246,
+        0.019470561912297978,
+        0.0344198644336538,
+        0.028697838372480498
+      ],
+      "max_dg": 0.0344198644336538,
+      "prefix_checks": [
+        {
+          "t": 0.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": true,
+          "classical_strict_d0_converged": true,
+          "classical_relative_dg_converged": true
+        },
+        {
+          "t": 5.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": true,
+          "classical_strict_d0_converged": true,
+          "classical_relative_dg_converged": true
+        },
+        {
+          "t": 10.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": true,
+          "classical_strict_d0_converged": true,
+          "classical_relative_dg_converged": true
+        },
+        {
+          "t": 15.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": true,
+          "classical_strict_d0_converged": true,
+          "classical_relative_dg_converged": true
+        },
+        {
+          "t": 20.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": true,
+          "classical_strict_d0_converged": true,
+          "classical_relative_dg_converged": true
+        },
+        {
+          "t": 25.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": true,
+          "classical_strict_d0_converged": true,
+          "classical_relative_dg_converged": true
+        },
+        {
+          "t": 30.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": true,
+          "classical_strict_d0_converged": false,
+          "classical_relative_dg_converged": false
+        },
+        {
+          "t": 35.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": false,
+          "classical_strict_d0_converged": false,
+          "classical_relative_dg_converged": false
+        },
+        {
+          "t": 40.0,
+          "field_converged": true,
+          "invariants_and_positivity_ok": false,
+          "classical_strict_d0_converged": false,
+          "classical_relative_dg_converged": false
+        }
+      ]
+    }
+  },
+  "prefix_summary": [
+    {
+      "t": 0.0,
+      "field_converged": true,
+      "invariants_and_positivity_ok": true,
+      "classical_strict_d0_converged": true,
+      "classical_relative_dg_converged": true
+    },
+    {
+      "t": 5.0,
+      "field_converged": true,
+      "invariants_and_positivity_ok": true,
+      "classical_strict_d0_converged": true,
+      "classical_relative_dg_converged": true
+    },
+    {
+      "t": 10.0,
+      "field_converged": true,
+      "invariants_and_positivity_ok": true,
+      "classical_strict_d0_converged": true,
+      "classical_relative_dg_converged": true
+    },
+    {
+      "t": 15.0,
+      "field_converged": true,
+      "invariants_and_positivity_ok": true,
+      "classical_strict_d0_converged": true,
+      "classical_relative_dg_converged": true
+    },
+    {
+      "t": 20.0,
+      "field_converged": true,
+      "invariants_and_positivity_ok": true,
+      "classical_strict_d0_converged": true,
+      "classical_relative_dg_converged": true
+    },
+    {
+      "t": 25.0,
+      "field_converged": true,
+      "invariants_and_positivity_ok": true,
+      "classical_strict_d0_converged": true,
+      "classical_relative_dg_converged": true
+    },
+    {
+      "t": 30.0,
+      "field_converged": true,
+      "invariants_and_positivity_ok": true,
+      "classical_strict_d0_converged": false,
+      "classical_relative_dg_converged": false
+    },
+    {
+      "t": 35.0,
+      "field_converged": true,
+      "invariants_and_positivity_ok": false,
+      "classical_strict_d0_converged": false,
+      "classical_relative_dg_converged": false
+    },
+    {
+      "t": 40.0,
+      "field_converged": true,
+      "invariants_and_positivity_ok": false,
+      "classical_strict_d0_converged": false,
+      "classical_relative_dg_converged": false
+    }
+  ],
+  "runs": {
+    "base": {
+      "solver_version": "2.0.0",
+      "solver_backend": "ClassicalVPSolver",
+      "config": {
+        "case": "nonlinear_landau",
+        "nx": 256,
+        "nv": 2048,
+        "k": 0.5,
+        "mode": 1,
+        "vmax": 9.0,
+        "dt": 0.05,
+        "t_end": 40.0,
+        "save_dt": 5.0,
+        "diag_dt": null,
+        "alpha": 0.5,
+        "phase": 0.0,
+        "beam_speed": 2.0,
+        "beam_sigma": 0.5,
+        "bump_fraction": 0.1,
+        "bump_speed": 4.5,
+        "bump_sigma": 0.5,
+        "subharmonic_alpha": 0.0001,
+        "echo_m1": 1,
+        "echo_m2": 3,
+        "echo_tau": 10.0,
+        "echo_alpha2": 0.002,
+        "echo_phase2": 0.0,
+        "remap_scheme": "mp7",
+        "splitting": "rkn4",
+        "high_order_moments": false,
+        "track_ampere": false,
+        "neutrality_tolerance": 5e-09
+      },
+      "length": 12.566370614359172,
+      "dx": 0.04908738521234052,
+      "dv": 0.0087890625,
+      "runtime_seconds": 47.954012038000656,
+      "max_mass_relative_drift": 1.1308638867425848e-15,
+      "max_momentum_absolute_drift": 1.631523495377671e-07,
+      "max_total_energy_relative_drift": 2.1974331748525444e-05,
+      "max_c2_relative_drift": 0.0020758210914978326,
+      "minimum_f": 0.0,
+      "max_negative_mass_fraction": 0.0,
+      "max_material_negative_fraction": 0.0,
+      "max_neutrality_defect": 1.3322676295501878e-15,
+      "max_tail_mass_fraction": 6.846328700675907e-15,
+      "max_poisson_residual_rms": 1.2202727564683125e-06,
+      "estimated_fundamental_resolution_time": 714.8868616168774,
+      "estimated_fundamental_recurrence_time": 1429.7737232337547,
+      "convergence_certified": false,
+      "source_sha256": "8c2df64520a61cf49dba1185039ee24be8c3f1dc87874e8458db6d0ed7142af5",
+      "arrays_sha256": "7d47996e182f88cea48c531635758b53e67550ee98540c7967bc5a4d64bf89f6"
+    },
+    "time": {
+      "solver_version": "2.0.0",
+      "solver_backend": "ClassicalVPSolver",
+      "config": {
+        "case": "nonlinear_landau",
+        "nx": 256,
+        "nv": 2048,
+        "k": 0.5,
+        "mode": 1,
+        "vmax": 9.0,
+        "dt": 0.025,
+        "t_end": 40.0,
+        "save_dt": 5.0,
+        "diag_dt": null,
+        "alpha": 0.5,
+        "phase": 0.0,
+        "beam_speed": 2.0,
+        "beam_sigma": 0.5,
+        "bump_fraction": 0.1,
+        "bump_speed": 4.5,
+        "bump_sigma": 0.5,
+        "subharmonic_alpha": 0.0001,
+        "echo_m1": 1,
+        "echo_m2": 3,
+        "echo_tau": 10.0,
+        "echo_alpha2": 0.002,
+        "echo_phase2": 0.0,
+        "remap_scheme": "mp7",
+        "splitting": "rkn4",
+        "high_order_moments": false,
+        "track_ampere": false,
+        "neutrality_tolerance": 5e-09
+      },
+      "length": 12.566370614359172,
+      "dx": 0.04908738521234052,
+      "dv": 0.0087890625,
+      "runtime_seconds": 105.98414441500063,
+      "max_mass_relative_drift": 1.2722218725854079e-15,
+      "max_momentum_absolute_drift": 3.532317088418088e-08,
+      "max_total_energy_relative_drift": 1.0375017460376948e-05,
+      "max_c2_relative_drift": 0.0021666979231242784,
+      "minimum_f": 0.0,
+      "max_negative_mass_fraction": 0.0,
+      "max_material_negative_fraction": 0.0,
+      "max_neutrality_defect": 1.3322676295501878e-15,
+      "max_tail_mass_fraction": 6.84633033662272e-15,
+      "max_poisson_residual_rms": 9.21515398836975e-07,
+      "estimated_fundamental_resolution_time": 714.8868616168774,
+      "estimated_fundamental_recurrence_time": 1429.7737232337547,
+      "convergence_certified": false,
+      "source_sha256": "8c2df64520a61cf49dba1185039ee24be8c3f1dc87874e8458db6d0ed7142af5",
+      "arrays_sha256": "e453c84e67ad50746bba046fe573f06e0646927958a60d453f8c661db01564a0"
+    },
+    "space": {
+      "solver_version": "2.0.0",
+      "solver_backend": "ClassicalVPSolver",
+      "config": {
+        "case": "nonlinear_landau",
+        "nx": 512,
+        "nv": 2048,
+        "k": 0.5,
+        "mode": 1,
+        "vmax": 9.0,
+        "dt": 0.05,
+        "t_end": 40.0,
+        "save_dt": 5.0,
+        "diag_dt": null,
+        "alpha": 0.5,
+        "phase": 0.0,
+        "beam_speed": 2.0,
+        "beam_sigma": 0.5,
+        "bump_fraction": 0.1,
+        "bump_speed": 4.5,
+        "bump_sigma": 0.5,
+        "subharmonic_alpha": 0.0001,
+        "echo_m1": 1,
+        "echo_m2": 3,
+        "echo_tau": 10.0,
+        "echo_alpha2": 0.002,
+        "echo_phase2": 0.0,
+        "remap_scheme": "mp7",
+        "splitting": "rkn4",
+        "high_order_moments": false,
+        "track_ampere": false,
+        "neutrality_tolerance": 5e-09
+      },
+      "length": 12.566370614359172,
+      "dx": 0.02454369260617026,
+      "dv": 0.0087890625,
+      "runtime_seconds": 109.18088383899885,
+      "max_mass_relative_drift": 1.8376538159566996e-15,
+      "max_momentum_absolute_drift": 5.045411492245091e-07,
+      "max_total_energy_relative_drift": 1.1642936444602324e-05,
+      "max_c2_relative_drift": 0.0019966794879983344,
+      "minimum_f": 0.0,
+      "max_negative_mass_fraction": 0.0,
+      "max_material_negative_fraction": 0.0,
+      "max_neutrality_defect": 1.3322676295501878e-15,
+      "max_tail_mass_fraction": 6.846776491532851e-15,
+      "max_poisson_residual_rms": 5.117855895270502e-07,
+      "estimated_fundamental_resolution_time": 714.8868616168774,
+      "estimated_fundamental_recurrence_time": 1429.7737232337547,
+      "convergence_certified": false,
+      "source_sha256": "8c2df64520a61cf49dba1185039ee24be8c3f1dc87874e8458db6d0ed7142af5",
+      "arrays_sha256": "aa9f2ee94a6547f042c8becfacadc266b9f075b758bc7164c5560b233ba89f83"
+    },
+    "velocity": {
+      "solver_version": "2.0.0",
+      "solver_backend": "ClassicalVPSolver",
+      "config": {
+        "case": "nonlinear_landau",
+        "nx": 256,
+        "nv": 4096,
+        "k": 0.5,
+        "mode": 1,
+        "vmax": 9.0,
+        "dt": 0.05,
+        "t_end": 40.0,
+        "save_dt": 5.0,
+        "diag_dt": null,
+        "alpha": 0.5,
+        "phase": 0.0,
+        "beam_speed": 2.0,
+        "beam_sigma": 0.5,
+        "bump_fraction": 0.1,
+        "bump_speed": 4.5,
+        "bump_sigma": 0.5,
+        "subharmonic_alpha": 0.0001,
+        "echo_m1": 1,
+        "echo_m2": 3,
+        "echo_tau": 10.0,
+        "echo_alpha2": 0.002,
+        "echo_phase2": 0.0,
+        "remap_scheme": "mp7",
+        "splitting": "rkn4",
+        "high_order_moments": false,
+        "track_ampere": false,
+        "neutrality_tolerance": 5e-09
+      },
+      "length": 12.566370614359172,
+      "dx": 0.04908738521234052,
+      "dv": 0.00439453125,
+      "runtime_seconds": 100.20862768699953,
+      "max_mass_relative_drift": 1.272221872585409e-15,
+      "max_momentum_absolute_drift": 3.957158633144032e-09,
+      "max_total_energy_relative_drift": 6.458049462967403e-07,
+      "max_c2_relative_drift": 0.0014115289590642538,
+      "minimum_f": 0.0,
+      "max_negative_mass_fraction": 0.0,
+      "max_material_negative_fraction": 0.0,
+      "max_neutrality_defect": 2.4424906541753444e-15,
+      "max_tail_mass_fraction": 6.605396157839623e-15,
+      "max_poisson_residual_rms": 3.391244409798178e-06,
+      "estimated_fundamental_resolution_time": 1429.7737232337547,
+      "estimated_fundamental_recurrence_time": 2859.5474464675094,
+      "convergence_certified": false,
+      "source_sha256": "8c2df64520a61cf49dba1185039ee24be8c3f1dc87874e8458db6d0ed7142af5",
+      "arrays_sha256": "df87791e2c549f937c206fe731d22fcd581ad43bbd7cac0f8fa506fe76046aab"
+    },
+    "domain": {
+      "solver_version": "2.0.0",
+      "solver_backend": "ClassicalVPSolver",
+      "config": {
+        "case": "nonlinear_landau",
+        "nx": 256,
+        "nv": 2560,
+        "k": 0.5,
+        "mode": 1,
+        "vmax": 11.25,
+        "dt": 0.05,
+        "t_end": 40.0,
+        "save_dt": 5.0,
+        "diag_dt": null,
+        "alpha": 0.5,
+        "phase": 0.0,
+        "beam_speed": 2.0,
+        "beam_sigma": 0.5,
+        "bump_fraction": 0.1,
+        "bump_speed": 4.5,
+        "bump_sigma": 0.5,
+        "subharmonic_alpha": 0.0001,
+        "echo_m1": 1,
+        "echo_m2": 3,
+        "echo_tau": 10.0,
+        "echo_alpha2": 0.002,
+        "echo_phase2": 0.0,
+        "remap_scheme": "mp7",
+        "splitting": "rkn4",
+        "high_order_moments": false,
+        "track_ampere": false,
+        "neutrality_tolerance": 5e-09
+      },
+      "length": 12.566370614359172,
+      "dx": 0.04908738521234052,
+      "dv": 0.0087890625,
+      "runtime_seconds": 55.93483858900072,
+      "max_mass_relative_drift": 1.413579858428231e-15,
+      "max_momentum_absolute_drift": 1.6315235324837072e-07,
+      "max_total_energy_relative_drift": 2.197406338345875e-05,
+      "max_c2_relative_drift": 0.0020758222744663075,
+      "minimum_f": 0.0,
+      "max_negative_mass_fraction": 0.0,
+      "max_material_negative_fraction": 0.0,
+      "max_neutrality_defect": 1.3322676295501878e-15,
+      "max_tail_mass_fraction": 5.678197774242066e-23,
+      "max_poisson_residual_rms": 1.220200204023673e-06,
+      "estimated_fundamental_resolution_time": 714.8868616168774,
+      "estimated_fundamental_recurrence_time": 1429.7737232337547,
+      "convergence_certified": false,
+      "source_sha256": "8c2df64520a61cf49dba1185039ee24be8c3f1dc87874e8458db6d0ed7142af5",
+      "arrays_sha256": "365af1a0ffd300c9f3cddc254159dd3dc8453a61f9045455ab22fc9acfb7973a"
+    }
+  }
+}

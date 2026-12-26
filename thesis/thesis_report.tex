@@ -1,0 +1,829 @@
+\documentclass[11pt,a4paper,openany]{report}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit}
+\usepackage[colorlinks=true,linkcolor=teal,urlcolor=teal,citecolor=teal]{hyperref}
+\usepackage{float}
+\usepackage{setspace}
+\onehalfspacing
+
+\definecolor{navy}{HTML}{173A4C}
+\definecolor{tealc}{HTML}{007F7A}
+\definecolor{pale}{HTML}{F1F6F7}
+\definecolor{amber}{HTML}{8A5200}
+
+\graphicspath{{../results/figures/}}
+
+\newtheorem{theorem}{Theorem}[chapter]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{remark}[theorem]{Remark}
+
+\title{\textcolor{navy}{\Huge\textbf{The Classical 1D1V Vlasov--Poisson System}}\\[0.6em]
+\Large\textbf{A Unified Study on Kinetic Theory, Structure-Preserving Finite-Volume Methods, and Verification}}
+\author{Computational Plasma Physics Thesis Report}
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This thesis study presents a self-contained, step-by-step investigation of the physics, mathematics, numerical discretization, and verification of the one-dimensional, one-velocity-dimensional (1D1V) collisionless electron Vlasov--Poisson system. Starting from first-principles plasma kinetic theory, we derive the normalized Vlasov--Poisson equations, characteristic flows, conservation laws, fluid moment hierarchy, linear Landau damping, Penrose instability criteria, and nonlinear trapping and plasma echo phenomena. We then formulate and implement a structure-preserving finite-volume solver (\texttt{ClassicalVPSolver}) combining 4-point Gauss--Legendre cell averaging, even- and odd-grid real-FFT spectral Poisson coupling, high-order positivity-preserving shared-donor-flux remapping (\texttt{bernstein6}, \texttt{weno5}, \texttt{mp7}), and merged symmetric Runge--Kutta--Nystr\"om symplectic time splitting (\texttt{strang2}, \texttt{yoshida4}, \texttt{rkn4}, \texttt{rkn6}). Every numerical property is verified through a comprehensive regression suite, kinetic dispersion benchmarks, spatial plasma echo and BGK vortex-coalescence experiments, and independent four-factor convergence studies through $T=40$ (nonlinear Landau) and $T=60$ (two-stream saturation).
+\end{abstract}
+
+\tableofcontents
+
+% ============================================================================
+\chapter{Physical Foundations of Collisionless Plasmas}
+% ============================================================================
+
+\section{Why Plasmas Require a Kinetic Description}
+
+In an ordinary neutral gas at atmospheric pressure, molecules collide billions of times per second. These frequent binary collisions rapidly drive the local velocity distribution toward a Maxwellian equilibrium, allowing the gas to be described accurately by a handful of macroscopic fluid variables: mass density $\rho(x,t)$, bulk velocity $\mathbf{u}(x,t)$, and scalar pressure $p(x,t)$ (the Navier--Stokes or Euler equations).
+
+A hot, dilute plasma behaves fundamentally differently. Because charged particles interact via the long-range Coulomb force ($\propto 1/r^2$), a single electron simultaneously feels the collective electric field of thousands or millions of distant neighbors rather than sharp, isolated two-body collisions. Two fundamental physical scales characterize this collective regime:
+\begin{enumerate}
+\item \textbf{The Electron Plasma Frequency ($\omega_p$):} If electrons of density $n_0$, charge $-e$, and mass $m$ are displaced slightly from a neutralizing ion background, electrostatic restoring forces pull them back, causing rapid oscillations at
+\begin{equation}
+\omega_p = \sqrt{\frac{n_0 e^2}{\varepsilon_0 m}}.
+\end{equation}
+\item \textbf{The Debye Length ($\lambda_D$) and Thermal Speed ($v_{\mathrm{th}}$):} Thermal motion competes with electrostatic attraction, screening out an individual point charge's electric potential over the Debye length:
+\begin{equation}
+\lambda_D = \sqrt{\frac{\varepsilon_0 k_B T}{n_0 e^2}}, \qquad v_{\mathrm{th}} = \sqrt{\frac{k_B T}{m}} = \omega_p \lambda_D.
+\end{equation}
+\end{enumerate}
+
+The dimensionless \textbf{plasma parameter} $\Lambda = n_0 \lambda_D^3$ counts the number of electrons inside a Debye cube. In fusion, space, and astrophysical plasmas, $\Lambda \gg 1$ (often $10^6$ to $10^{20}$). Standard kinetic theory shows that the effective binary collision frequency $\nu_{\mathrm{coll}}$ scales relative to the plasma frequency as
+\begin{equation}
+\frac{\nu_{\mathrm{coll}}}{\omega_p} \sim \frac{\ln \Lambda}{\Lambda} \ll 1.
+\end{equation}
+On timescales shorter than $\nu_{\mathrm{coll}}^{-1}$, collisions are negligible: the plasma is \textbf{collisionless}. Without collisions to enforce local thermodynamic equilibrium, the electron velocity distribution can sustain beams, bumps, velocity-space holes, and fine filamentary structures. A fluid model averaging over velocity cannot capture resonant particles moving at the wave phase speed $v \approx \omega/k$. Instead, we must track the full phase-space distribution function $f(x, v, t)$, where $f(x, v, t)\,dx\,dv$ is the number of electrons in $[x, x+dx]\times[v, v+dv]$ at time $t$.
+
+\section{From Point Particles to the Vlasov Equation}
+
+Consider $N$ point electrons with trajectories $(x_i(t), v_i(t))$ moving in their exact microscopic electric field $E_K(x,t)$. Define the exact Klimontovich microscopic phase-space density:
+\begin{equation}
+f_K(x,v,t) = \sum_{i=1}^{N} \delta(x - x_i(t))\,\delta(v - v_i(t)).
+\end{equation}
+Differentiating in time via the chain rule and using Newton's laws $\dot{x}_i = v_i$ and $\dot{v}_i = -(e/m)E_K(x_i, t)$ gives the exact Klimontovich equation:
+\begin{equation}
+\partial_t f_K + v\,\partial_x f_K - \frac{e}{m}E_K\,\partial_v f_K = 0.
+\end{equation}
+Decomposing $f_K = f + \delta f_K$ and $E_K = E + \delta E_K$ into smooth ensemble averages ($f = \langle f_K\rangle$, $E = \langle E_K\rangle$) and zero-mean microscopic fluctuations ($\delta f_K$, $\delta E_K$), and taking the ensemble average, yields
+\begin{equation}
+\partial_t f + v\,\partial_x f - \frac{e}{m}E\,\partial_v f = \frac{e}{m}\langle \delta E_K\,\partial_v \delta f_K \rangle \equiv C[f].
+\end{equation}
+The correlation term $C[f]$ scales as $\Lambda^{-1}$. Dropping $C[f]$ in the limit $\Lambda \to \infty$ produces the \textbf{collisionless Vlasov equation}. Crucially, because $C[f] = 0$, there is no physical velocity-space smoothing mechanism: any fine velocity structure generated by the Vlasov flow persists forever and cascades down to arbitrarily small scales.
+
+\section{Step-by-Step Nondimensionalization and Sign Conventions}
+
+In physical SI units, the 1D1V electron Vlasov--Poisson system with stationary uniform ions of density $n_0$ is:
+\begin{equation}
+\partial_{\tilde{t}}\tilde{f} + \tilde{v}\,\partial_{\tilde{x}}\tilde{f} - \frac{e}{m}\tilde{E}\,\partial_{\tilde{v}}\tilde{f} = 0, \qquad
+\varepsilon_0\,\partial_{\tilde{x}}\tilde{E} = e\left(n_0 - \int_{-\infty}^{\infty} \tilde{f}\,d\tilde{v}\right).
+\end{equation}
+To eliminate all physical constants, introduce dimensionless variables:
+\begin{equation}
+t = \omega_p \tilde{t}, \qquad x = \frac{\tilde{x}}{\lambda_D}, \qquad v = \frac{\tilde{v}}{v_{\mathrm{th}}}, \qquad f = \frac{v_{\mathrm{th}}}{n_0}\tilde{f}, \qquad E = \frac{e}{m\omega_p v_{\mathrm{th}}}\tilde{E}.
+\end{equation}
+Substituting these into the Vlasov equation and using $\omega_p \lambda_D = v_{\mathrm{th}}$:
+\begin{equation}
+\frac{n_0 \omega_p}{v_{\mathrm{th}}}\partial_t f + \frac{v_{\mathrm{th}} n_0}{\lambda_D v_{\mathrm{th}}} v\,\partial_x f - \frac{e}{m}\frac{m\omega_p v_{\mathrm{th}}}{e}\frac{n_0}{v_{\mathrm{th}}^2} E\,\partial_v f = 0 \implies \partial_t f + v\,\partial_x f - E\,\partial_v f = 0.
+\end{equation}
+Similarly, substituting into Poisson's equation and using $\omega_p^2 = n_0 e^2 / (\varepsilon_0 m)$ and $v_{\mathrm{th}} = \omega_p \lambda_D$:
+\begin{equation}
+\frac{\varepsilon_0 m \omega_p v_{\mathrm{th}}}{e \lambda_D}\,\partial_x E = e n_0 \left(1 - \int f\,dv\right) \implies \partial_x E = 1 - n(x,t), \qquad n(x,t) = \int_{-\infty}^{\infty} f(x,v,t)\,dv.
+\end{equation}
+
+\begin{remark}[Thermal Speed Normalization Convention]
+Under $v_{\mathrm{th}} = \sqrt{k_B T / m}$, the normalized equilibrium Maxwellian is
+\begin{equation}
+M(v) = \frac{1}{\sqrt{2\pi}} e^{-v^2/2},
+\end{equation}
+which has unit variance ($\int v^2 M(v)\,dv = 1$). Some textbooks instead define $v_{\mathrm{th}} = \sqrt{2 k_B T / m}$, giving $\pi^{-1/2}e^{-v^2}$ and rescaling wavenumbers by $\sqrt{2}$. Throughout this report and solver, $M(v) = (2\pi)^{-1/2}e^{-v^2/2}$ is used consistently, so $k=0.5$ means $k\lambda_D = 0.5$.
+\end{remark}
+
+\section{Characteristics, Incompressibility, and Equivalent Forms}
+
+Along particle trajectories $(x(t), v(t))$ satisfying
+\begin{equation}
+\frac{dx}{dt} = v, \qquad \frac{dv}{dt} = -E(x,t),
+\end{equation}
+the total time derivative of $f$ vanishes: $\frac{d}{dt}f(x(t), v(t), t) = \partial_t f + v\partial_x f - E\partial_v f = 0$. Thus $f$ is constant along characteristics. Moreover, the phase-space velocity field $\mathbf{U} = (v, -E(x,t))$ is divergence-free:
+\begin{equation}
+\partial_x(v) + \partial_v(-E(x,t)) = 0 + 0 = 0.
+\end{equation}
+By Liouville's theorem, phase-space area is preserved: a blob of electrons may be stretched and folded into thin filaments, but never compressed or rarefied. This also allows writing the Vlasov equation in conservative divergence form:
+\begin{equation}
+\partial_t f + \partial_x(v f) + \partial_v(-E f) = 0.
+\end{equation}
+
+\subsection{Periodic Space, Charge Neutrality, and Zero-Mean Field}
+
+On a periodic spatial box $x \in [0, L)$ with $k = 2\pi m / L$, integrating $\partial_x E = 1 - n$ over $[0, L)$ yields
+\begin{equation}
+0 = E(L,t) - E(0,t) = \int_0^L (1 - n(x,t))\,dx \implies \langle n \rangle_x \equiv \frac{1}{L}\int_0^L n(x,t)\,dx = 1.
+\end{equation}
+A periodic solution exists \emph{only} if total electron mass equals total ion mass ($\mathcal{M} = L$, i.e., $\langle n \rangle_x = 1$). The $m=0$ Fourier mode of $E$ is prescribed to vanish ($\langle E \rangle_x = 0$), because a uniform background electric field would accelerate all electrons uniformly and violate momentum conservation. In Fourier space ($\widehat{g}_m = \frac{1}{L}\int_0^L g(x)e^{-ik_m x}\,dx$ with $k_m = 2\pi m / L$),
+\begin{equation}
+\widehat{E}_m = \frac{\widehat{(1-n)}_m}{i k_m} \quad (m \neq 0), \qquad \widehat{E}_0 = 0.
+\end{equation}
+
+\begin{remark}[Mandatory Sign Sanity Checks]
+Every Vlasov--Poisson implementation must pass three elementary sign checks:
+\begin{enumerate}
+\item \textbf{Poisson Sign:} For $n(x) = 1 + \alpha\cos(kx)$, $\partial_x E = -\alpha\cos(kx) \implies E(x) = -(\alpha/k)\sin(kx)$. Just to the right of an electron excess ($x > 0$), $E < 0$, so the electron force $-E > 0$ pushes electrons away from the excess.
+\item \textbf{Velocity Advection Sign:} In a frozen field $E(x) > 0$, $dv/dt = -E < 0$, so electrons accelerate toward negative $v$: $f(x,v,h) = f_0(x, v + E(x)h)$.
+\item \textbf{Spatial Free-Streaming Sign:} $f(x,v,h) = f_0(x - vh, v)$, so electrons with $v > 0$ move toward larger $x$.
+\end{enumerate}
+\end{remark}
+
+% ============================================================================
+\chapter{Exact Conservation Laws, Reversibility \& Fluid Closures}
+% ============================================================================
+
+\section{Step-by-Step Proofs of Exact Invariants}
+
+Assuming periodic space on $[0,L)$, vanishing velocity tails $f(x, \pm v_{\max}, t) = 0$, and zero mean field $\langle E \rangle_x = 0$, the exact Vlasov--Poisson PDE conserves an infinite family of quantities:
+
+\begin{proposition}[Mass, Momentum, Energy, and Casimir Conservation]
+For smooth solutions of the 1D1V Vlasov--Poisson system with vanishing velocity boundary fluxes:
+\begin{enumerate}
+\item \textbf{Total Mass} $\mathcal{M}(t) = \int_0^L \int_{-\infty}^\infty f\,dv\,dx = L$ is constant:
+\begin{equation}
+\frac{d\mathcal{M}}{dt} = -\int_0^L \int_{-\infty}^\infty \big[\partial_x(vf) + \partial_v(-Ef)\big]\,dv\,dx = 0
+\end{equation}
+by spatial periodicity and vanishing velocity boundary terms.
+
+\item \textbf{Total Momentum} $P(t) = \int_0^L \int_{-\infty}^\infty v f\,dv\,dx$ is constant:
+\begin{align}
+\frac{dP}{dt} &= \int_0^L \int_{-\infty}^\infty v\big(-v\partial_x f + E\partial_v f\big)\,dv\,dx = -\int_0^L E(x,t)\,n(x,t)\,dx \nonumber\\
+&= -\int_0^L E(1 - \partial_x E)\,dx = -\int_0^L E\,dx + \left[\frac{1}{2}E^2\right]_0^L = 0,
+\end{align}
+where we integrated by parts in $v$ ($\int v\,\partial_v f\,dv = -\int f\,dv = -n$) and used $\langle E \rangle_x = 0$ plus periodicity.
+
+\item \textbf{Total Energy} $W(t) = W_K(t) + W_E(t) = \frac{1}{2}\iint v^2 f\,dv\,dx + \frac{1}{2}\int_0^L E^2\,dx$ is constant:
+Multiplying the Vlasov equation by $\frac{1}{2}v^2$ and integrating by parts in $v$ gives
+\begin{equation}
+\frac{dW_K}{dt} = \frac{1}{2}\int_0^L \int_{-\infty}^\infty v^2 E\,\partial_v f\,dv\,dx = -\int_0^L E(x,t)\,J(x,t)\,dx, \qquad J = \int v f\,dv.
+\end{equation}
+Meanwhile, differentiating Gauss's law $\partial_x E = 1 - n$ in time and using continuity $\partial_t n + \partial_x J = 0$ gives the \textbf{Amp\`ere equation} $\partial_t E = J - \langle J \rangle_x$. Multiplying by $E$ and integrating over $[0, L)$ yields
+\begin{equation}
+\frac{dW_E}{dt} = \int_0^L E\,\partial_t E\,dx = \int_0^L E(J - \langle J \rangle_x)\,dx = \int_0^L E\,J\,dx,
+\end{equation}
+since $\langle E \rangle_x = 0$. Therefore $\frac{dW}{dt} = \frac{dW_K}{dt} + \frac{dW_E}{dt} = 0$.
+
+\item \textbf{Casimir Functionals} $C_G(t) = \int_0^L \int_{-\infty}^\infty G(f)\,dv\,dx$ are constant for every smooth function $G$, because $f$ is advected along an incompressible flow:
+\begin{equation}
+\frac{dC_G}{dt} = -\int_0^L\int_{-\infty}^\infty \big[\partial_x(v G(f)) + \partial_v(-E G(f))\big]\,dv\,dx = 0.
+\end{equation}
+Two primary kinetic diagnostics are the \textbf{quadratic invariant} ($L^2$ Casimir) $C_2 = \iint f^2\,dv\,dx$ and the \textbf{kinetic entropy} $S = -\iint f \ln f\,dv\,dx$ (with $0\ln 0 \equiv 0$).
+\end{enumerate}
+\end{proposition}
+
+\section{Time-Reversibility and Discrete Diagnostic Pitfalls}
+
+The Vlasov--Poisson system is strictly time-reversible: if $(f(x,v,t), E(x,t))$ is a solution, then $(f(x, -v, -t), E(x, -t))$ is also a solution. Consequently, collisionless Landau damping of the electric field does \emph{not} increase entropy or destroy information; rather, field energy is coherently transferred to resonant electrons and stored in fine velocity filaments.
+
+Numerically, this provides a sharp diagnostic distinction:
+\begin{itemize}
+\item If a solver damps $E(x,t)$ via numerical dissipation, $C_2 = \iint f^2\,dv\,dx$ drops rapidly alongside $W_E$.
+\item In a well-resolved collisionless run, $W$ and $C_2$ remain nearly constant until filaments cascade below the grid scale $\Delta v$, at which point $C_2$ begins to decay first.
+\item Fluid models evolving only $(n, u, p)$ cannot evaluate $C_2$ or $S$ at all, because those are strictly kinetic phase-space diagnostics.
+\end{itemize}
+
+\section{Fluid Moment Hierarchy and the Closure Problem}
+
+Define the velocity moments consistently (note that heat flux $q$ carries \emph{no} factor of $1/2$):
+\begin{equation}
+n = \int f\,dv, \qquad u = \frac{1}{n}\int v f\,dv, \qquad p = \int (v - u)^2 f\,dv, \qquad q = \int (v - u)^3 f\,dv.
+\end{equation}
+Multiplying the Vlasov equation by $1, v, v^2$ and integrating over $v$ yields the exact, unclosed moment hierarchy:
+\begin{align}
+\partial_t n + \partial_x(n u) &= 0, \\
+\partial_t u + u\,\partial_x u + \frac{1}{n}\partial_x p &= -E, \\
+\partial_t p + u\,\partial_x p + 3 p\,\partial_x u + \partial_x q &= 0.
+\end{align}
+The coefficient $3 = 1 + 2/\gamma_d$ corresponds to a 1D adiabatic index $\gamma_{\mathrm{ad}} = 3$. Because the equation for $p$ depends on $q$, and the equation for $q$ depends on the fourth moment, any finite truncation requires a \textbf{closure}.
+
+\subsection{Bohm--Gross Waves vs.\ Hammett--Perkins Landau Fluid}
+
+Setting $q = 0$ (adiabatic closure) and linearizing around $n=1, u=0, p=1$ with $e^{i(kx-\omega t)}$ gives $\omega^2 = 1 + 3k^2$ (the \textbf{Bohm--Gross} dispersion relation). Because $\omega$ is purely real, the $q=0$ fluid model predicts \emph{zero} Landau damping.
+
+Hammett and Perkins (1990) introduced a nonlocal linear closure in Fourier space, $\widehat{\partial_x q}_k = c |k| (\widehat{p}_k - \widehat{n}_k)$ with $c = \sqrt{8/\pi} \approx 1.5958$, which introduces damping into the 3-moment fluid equations. As shown in Table~\ref{tab:fluid_vs_kinetic}, even this Landau-fluid closure overestimates damping by $190\times$ at $k=0.2$ and underestimates it by $39\%$ at $k=0.5$---confirming why full kinetic Vlasov simulation is indispensable.
+
+\begin{table}[H]
+\centering
+\caption{Exact kinetic dispersion roots vs.\ Bohm--Gross ($q=0$) and 3-moment Hammett--Perkins fluid roots.}
+\label{tab:fluid_vs_kinetic}
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+$k$ & Kinetic $\omega_r$ & Fluid (HP) $\omega_r$ & Bohm--Gross $\omega_r$ & Kinetic $\gamma$ & Fluid (HP) $\gamma$ \\
+\midrule
+0.2 & 1.063984 & 1.0553 & 1.058301 & $-5.511\times 10^{-5}$ & $-0.0106$ \\
+0.3 & 1.159846 & 1.1154 & 1.126943 & $-0.012620$ & $-0.0298$ \\
+0.4 & 1.285057 & 1.1899 & 1.216553 & $-0.066128$ & $-0.0583$ \\
+0.5 & 1.415662 & 1.2753 & 1.322876 & $-0.153359$ & $-0.0940$ \\
+0.6 & 1.545707 & 1.3697 & 1.442221 & $-0.264110$ & $-0.1350$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================================================================
+\chapter{Linear Kinetic Theory, Landau Damping \& Instabilities}
+% ============================================================================
+
+\section{Linearization and the Plasma Dispersion Function}
+
+Perturb any spatially uniform equilibrium $f_0(v)$ ($\int f_0\,dv = 1$) by $f = f_0(v) + \delta f(x,v,t)$ with small electric field $E$. Neglecting the nonlinear product $E\,\partial_v \delta f$ yields
+\begin{equation}
+\partial_t \delta f + v\,\partial_x \delta f - E\,f_0'(v) = 0, \qquad \partial_x E = -\int_{-\infty}^{\infty} \delta f\,dv.
+\end{equation}
+Seeking normal modes $\propto e^{i(kx - \omega t)}$ gives $\delta f = \frac{i E f_0'(v)}{\omega - k v}$ and $i k E = -\int \delta f\,dv$, yielding the kinetic dispersion relation $\varepsilon(k, \omega) = 0$:
+\begin{equation}
+\varepsilon(k, \omega) = 1 - \frac{1}{k^2}\int_{-\infty}^{\infty} \frac{f_0'(v)}{v - \omega/k}\,dv = 0.
+\end{equation}
+For a single Maxwellian $f_0(v) = M(v)$, substituting $\zeta = \omega / (\sqrt{2}\,k)$ expresses the integral in terms of the \textbf{Plasma Dispersion Function} $Z(\zeta)$:
+\begin{equation}
+Z(\zeta) = \frac{1}{\sqrt{\pi}}\int_{-\infty}^{\infty} \frac{e^{-t^2}}{t - \zeta}\,dt \quad (\mathrm{Im}\,\zeta > 0), \qquad
+\varepsilon(k, \omega) = 1 + \frac{1 + \zeta Z(\zeta)}{k^2} = 0.
+\end{equation}
+By Landau's Laplace-transform treatment of the initial-value problem, the physically correct continuation to damped modes ($\mathrm{Im}\,\zeta < 0$) deforms the integration contour below the pole $v = \omega / k$, which is given analytically everywhere in $\mathbb{C}$ by the Faddeeva function $w(\zeta) = e^{-\zeta^2}\mathrm{erfc}(-i\zeta)$:
+\begin{equation}
+Z(\zeta) = i\sqrt{\pi}\,w(\zeta).
+\end{equation}
+
+\section{Step-by-Step Derivation of Weak Landau Damping}
+
+For small $k$ ($|\gamma| \ll \omega_r$), the wave phase velocity $v_\phi = \omega_r / k$ lies in the Maxwellian tail. Splitting $\varepsilon = \varepsilon_r + i\varepsilon_i$ on the real $\omega$-axis via the Plemelj formula (with the Landau contour passing below the pole) gives:
+\begin{equation}
+\varepsilon_r(k, \omega) \approx 1 - \frac{1}{\omega^2} - \frac{3k^2}{\omega^4}, \qquad
+\varepsilon_i(k, \omega) = -\frac{\pi}{k^2} f_0'\!\left(\frac{\omega}{k}\right).
+\end{equation}
+Expanding $\varepsilon(\omega_r + i\gamma) \approx \varepsilon_r(\omega_r) + i\gamma \partial_\omega \varepsilon_r + i\varepsilon_i(\omega_r) = 0$ yields $\gamma \approx -\varepsilon_i / (\partial_\omega \varepsilon_r)$. Using $\partial_\omega \varepsilon_r \approx 2/\omega_r^3$, $f_0'(v) = -v M(v)$, and $\omega_r^2 \approx 1 + 3k^2$:
+\begin{equation}
+\gamma \approx -\frac{\pi}{2}\frac{\omega_r^4}{k^3}M\!\left(\frac{\omega_r}{k}\right) \approx -\sqrt{\frac{\pi}{8}}\,\frac{1}{k^3}\exp\!\left(-\frac{1}{2k^2} - \frac{3}{2}\right).
+\end{equation}
+Physically, electrons moving slightly slower than $v_\phi$ are accelerated by the wave (gaining energy), while electrons slightly faster than $v_\phi$ are decelerated (losing energy). Because a Maxwellian has $f_0'(v_\phi) < 0$, there are more slow resonant electrons than fast ones, causing net wave damping.
+
+\subsection{Initial-Value Transients and Amplitude Limits}
+
+For $f(x,v,0) = M(v)(1 + \alpha\cos kx)$, the exact initial field is $E(x,0) = -(\alpha/k)\sin kx$, giving $\max|E| = \alpha/k$, $|\widehat{E}_1(0)| = \alpha/(2k)$, and $W_E(0) = \alpha^2 L / (4k^2)$. Because $W_E \propto |E|^2$, field energy decays at rate $2\gamma$ while amplitude decays at $\gamma$. Moreover, the time signal contains higher damped roots ($\gamma_2 \ll \gamma_1$); at $k=0.5$, subdominant modes fall below $1\%$ only after $t \gtrsim 4.6$, so fitting must start post-transient (e.g., $t \in [12, 36]$) using the signed complex mode rather than $\ln|\widehat{E}_1|$ near oscillation zeros.
+
+\section{Two-Stream, Bump-on-Tail, and the Penrose Criterion}
+
+For a multi-component equilibrium $f_0(v) = \sum_s w_s M_{\sigma_s}(v - v_{0,s})$ ($\sum_s w_s = 1$), each beam contributes a shifted dispersion term:
+\begin{equation}
+\varepsilon(k, \omega) = 1 + \sum_s \frac{w_s}{k^2\sigma_s^2}\big[1 + \zeta_s Z(\zeta_s)\big] = 0, \qquad \zeta_s = \frac{\omega - k v_{0,s}}{\sqrt{2}\,k\sigma_s}.
+\end{equation}
+\begin{itemize}
+\item \textbf{Symmetric Two-Stream:} $w_1=w_2=\tfrac{1}{2}$, $v_0 = \pm 2$, $\sigma = 0.5$. Because $f_0$ is symmetric, unstable roots are purely growing ($\omega_r = 0$, $\gamma > 0$). In the cold-beam limit ($\sigma \to 0$), $\gamma_{\max} = 1/(2\sqrt{2}) \approx 0.3536$; thermal spread at $k=0.3$ reduces this to $\gamma = 0.3199906$.
+\item \textbf{Bump-on-Tail:} $f_0(v) = (1-\eta)M_1(v) + \eta M_{\sigma_b}(v - v_b)$ ($\eta=0.1, v_b=4.5, \sigma_b=0.5$). Because the equilibrium is asymmetric, the unstable mode is a \textbf{traveling wave} ($\omega_r = 1.0012179 > 0$, $\gamma = 0.1980980$ at $k=0.3$).
+\end{itemize}
+
+\begin{theorem}[Penrose Instability Criterion]
+At marginal stability ($\mathrm{Im}\,\omega \to 0^+$), $\varepsilon_i = 0$ requires $f_0'(v_m) = 0$ at a stationary point $v_m = \omega_r / k$. Integrating the real part by parts gives the exact instability threshold: the plasma is linearly unstable if and only if there exists a local minimum $v_m$ such that
+\begin{equation}
+k^2 < K(v_m) \equiv \int_{-\infty}^{\infty} \frac{f_0(v) - f_0(v_m)}{(v - v_m)^2}\,dv, \qquad k_c = \sqrt{\max_{v_m} K(v_m)}.
+\end{equation}
+\end{theorem}
+For symmetric two-stream ($v_0=2, \sigma=0.5$), $k_c = 0.5713$; for bump-on-tail ($\eta=0.1, v_b=4.5, \sigma_b=0.5$), $k_c = 0.483152$.
+
+\section{Phase Mixing, Filamentation, and Numerical Recurrence}
+
+With $E=0$ (free streaming), $f(x,v,t) = f_0(x-vt, v)$. Integrating over a Maxwellian perturbed by $\alpha\cos kx$ gives the exact Gaussian density decay:
+\begin{equation}
+\frac{|\widehat{n}_k(t)|}{|\widehat{n}_k(0)|} = \left|\int_{-\infty}^{\infty} M(v) e^{-ikvt}\,dv\right| = \exp\!\left(-\frac{k^2 t^2}{2}\right).
+\end{equation}
+Meanwhile, $f(x,v,t)$ develops velocity oscillations of scale $\delta v \sim 2\pi / (kt)$. On a uniform grid with spacing $\Delta v$, neighboring velocities re-align in phase when $k\Delta v\,t = 2\pi$, producing an artificial numerical revival at the \textbf{recurrence time}
+\begin{equation}
+T_R = \frac{2\pi}{k\Delta v}, \qquad t_{\mathrm{res}} \approx \frac{\pi}{k\Delta v}.
+\end{equation}
+Any physical benchmark or plasma echo measurement must complete well before $T_R$ (and survive doubling $N_v$).
+
+% ============================================================================
+\chapter{Nonlinear Plasma Dynamics: Trapping, BGK Modes \& Echoes}
+% ============================================================================
+
+\section{Particle Trapping and Breakdown of Linear Theory}
+
+In a wave $E(x,t) = E_0 \sin(kx - \omega t)$, transforming to the wave frame $\theta = kx - \omega t$, $w = v - \omega/k$ yields the nonlinear pendulum equation:
+\begin{equation}
+\dot{\theta} = k w, \qquad \dot{w} = -E_0 \sin\theta \implies \ddot{\theta} = -k E_0 \sin\theta.
+\end{equation}
+Small oscillations near the potential bottom oscillate at the \textbf{bounce frequency} $\omega_b$, and the trapping separatrix spans a velocity half-width $\Delta v_{\mathrm{trap}}$:
+\begin{equation}
+\omega_b = \sqrt{k E_0}, \qquad \Delta v_{\mathrm{trap}} = \frac{2\omega_b}{k} \quad \text{around } v_\phi = \frac{\omega_r}{k}.
+\end{equation}
+Linear theory holds only when $|\gamma| \gg \omega_b$. For nonlinear Landau damping ($\alpha=0.5, k=0.5$), $E_0 = 1.0$, so $\omega_b = 0.707$ and the bounce period $2\pi/\omega_b \approx 8.9$ is comparable to the linear damping time $1/|\gamma| \approx 6.5$. Resonant electrons execute trapped orbits, forming a phase-space vortex (a \textbf{BGK mode}) that halts exponential decay and drives late-time field oscillations.
+
+For two-stream saturation, exponential growth terminates when $\omega_b \sim \gamma$, predicting $E_{\mathrm{sat}} \sim \gamma^2/k$. In multi-wavelength boxes ($m \ge 2$), adjacent BGK phase-space holes undergo subharmonic pairing (\textbf{vortex merging}), transferring energy from mode $m=2$ into mode $m=1$.
+
+\section{Spatial Plasma Echoes}
+
+Because collisionless Vlasov evolution is reversible, phase mixing does not erase memory. If a small perturbation at wavenumber $k_1$ is launched at $t=0$ (and Landau-damps away, leaving fine velocity modulations $e^{-ik_1 v t}$), and a second pulse at $k_2 > k_1$ is applied at $t=\tau$, the nonlinear $-E\,\partial_v f$ coupling generates a beat modulation proportional to $e^{-i(k_2 - k_1)vt + i k_2 v \tau}$. Integrating over velocity causes the phases to re-cohere spontaneously at the \textbf{echo time}:
+\begin{equation}
+t_{\mathrm{echo}} = \frac{k_2}{k_2 - k_1}\,\tau, \qquad k_{\mathrm{echo}} = k_2 - k_1.
+\end{equation}
+Recovering a sharp echo well before $T_R$ is one of the most stringent tests of a classical Vlasov solver, because excessive numerical diffusion destroys the fine velocity-space phase memory needed to form the echo.
+
+% ============================================================================
+\chapter{Finite-Volume Discretization, GL4 Quadrature \& Poisson}
+% ============================================================================
+
+\section{Cell-Average Formulation and Gauss--Legendre Quadrature}
+
+The upgraded solver (\texttt{ClassicalVPSolver}) partitions $[0,L)\times[-v_{\max}, v_{\max}]$ into $N_x \times N_v$ uniform finite-volume cells of sizes $\Delta x = L/N_x$ and $\Delta v = 2v_{\max}/N_v$, with cell centers $x_i = i\,\Delta x$ and $v_j = -v_{\max} + (j+\tfrac{1}{2})\Delta v$. The evolved discrete state $\bar{f}_{i,j}(t)$ represents the cell average
+\begin{equation}
+\bar{f}_{i,j}(t) = \frac{1}{\Delta x\,\Delta v}\int_{x_i-\Delta x/2}^{x_i+\Delta x/2}\int_{v_j-\Delta v/2}^{v_j+\Delta v/2} f(x,v,t)\,dv\,dx.
+\end{equation}
+Point-sampled initialization ($f_0(x_i, v_j)$) introduces an $O(\Delta x^2 + \Delta v^2)$ discrepancy relative to cell averages. To match the 7th-order spatial/velocity transport, we initialize $\bar{f}_{i,j}(0)$ via 4-point Gauss--Legendre quadrature on $[-1/2, 1/2]$:
+\begin{equation}
+\xi_{\pm 1} = \pm\frac{1}{2}\sqrt{\frac{3}{7} - \frac{2}{7}\sqrt{\frac{6}{5}}}, \qquad
+\xi_{\pm 2} = \pm\frac{1}{2}\sqrt{\frac{3}{7} + \frac{2}{7}\sqrt{\frac{6}{5}}}, \qquad
+w_{\pm 1} = \frac{18 + \sqrt{30}}{72}, \qquad
+w_{\pm 2} = \frac{18 - \sqrt{30}}{72}.
+\end{equation}
+The equilibrium profile $\bar{f}_0(v_j)$ is normalized once at $t=0$ so $\sum_j \bar{f}_0(v_j)\Delta v = 1$ to machine precision. For high-order velocity moments ($u, p, q, W_K$) and Casimirs ($C_2, S$), \texttt{high\_order\_fv\_diagnostics} reconstructs a degree-6 subcell polynomial inside each velocity cell $j$ from its 7-cell stencil and evaluates the integrals at the 4 Gauss--Legendre subcell nodes (clamped nonnegatively when $\bar{f}_{i,j} \ge 0$), reducing Maxwellian $C_2$ quadrature error at $N_v=128$ from $\sim 10^{-4}$ (midpoint) to $5.29\times 10^{-10}$.
+
+\section{Real-FFT Spectral Poisson Solver for Even and Odd $N_x$}
+
+Legacy spectral solvers restricted $N_x$ to odd integers to avoid fractional-shift ambiguity at the Nyquist mode during Fourier advection. Because \texttt{ClassicalVPSolver} uses finite-volume conservative remapping in $x$, it supports \emph{any} $N_x \ge 8$, including fast power-of-2 grids ($32, 64, 128, 256, 512$). For real density $n_i = \Delta v \sum_j \bar{f}_{i,j}$:
+\begin{enumerate}
+\item Compute the neutrality defect $\delta_{\mathrm{neut}} = |\frac{1}{N_x}\sum_i n_i - 1|$. If $\delta_{\mathrm{neut}} > 5\times 10^{-9}$, abort immediately.
+\item Compute $\widehat{\rho} = \mathrm{rfft}(1 - n)$ with $k_m = 2\pi m / L$.
+\item Set $\widehat{E}_0 = 0$, $\widehat{E}_m = \widehat{\rho}_m / (i k_m)$ for $1 \le m < \lfloor(N_x+1)/2\rfloor$, and $\widehat{E}_{N_x/2} = 0$ when $N_x$ is even (consistent with skew-symmetric spectral differentiation).
+\item Recover $E = \mathrm{irfft}(\widehat{E}, n=N_x)$.
+\end{enumerate}
+
+% ============================================================================
+\chapter{High-Order Positivity-Preserving Conservative Remapping}
+% ============================================================================
+
+\section{Auxiliary-Mean Polynomial Reconstruction and Partial Integrals}
+
+Consider a 1D row of nonnegative cell averages $\{\bar{q}_i \ge 0\}$ (periodic in $x$, open zero-inflow in $v$) undergoing a uniform dimensionless departure shift $\delta = \rho + \theta$, where $\rho = \lfloor \delta \rfloor \in \mathbb{Z}$ and $\theta = \delta - \rho \in [0, 1)$. In the donor's local coordinate $s \in [0, 1]$ (with $s=0$ at the left cell face), a degree-$d$ polynomial $p_i(s) = \sum_{r=0}^d a_r s^r$ is uniquely determined by matching the cell averages of its $d+1$ stencil neighbors:
+\begin{equation}
+\int_j^{j+1} p_i(s)\,ds = \bar{q}_{i+j} \implies \sum_{r=0}^d A_{jr} a_r = \bar{q}_{i+j}, \qquad A_{jr} = \frac{(j+1)^{r+1} - j^{r+1}}{r+1}.
+\end{equation}
+The candidate left partial mass swept across the cell face over $[0, \theta]$ is
+\begin{equation}
+\widetilde{L}_i = \int_0^\theta p_i(s)\,ds = \sum_{r=0}^d a_r \frac{\theta^{r+1}}{r+1}.
+\end{equation}
+
+\section{Three Selectable Reconstruction Schemes}
+
+\subsection{Degree-6 Bernstein Auxiliary-Mean (\texttt{bernstein6})}
+Expressing $p_i(s) = \sum_{k=0}^6 b_k B_k^6(s)$ in the Bernstein basis $B_k^6(s) = \binom{6}{k}s^k(1-s)^{6-k}$ via $b = C A^{-1} q$ ($C_{kr} = \binom{k}{r}/\binom{6}{r}$ for $r \le k$) evaluates partial integrals via nonnegative binomial tail sums:
+\begin{equation}
+\int_0^\theta B_k^6(s)\,ds = \frac{1}{7}\sum_{j=k+1}^7 \binom{7}{j}\theta^j(1-\theta)^{7-j},
+\end{equation}
+avoiding catastrophic cancellation when $\theta$ is small, with central weight correction $w_0 \leftarrow w_0 + (\theta - \sum_s w_s)$ for exact constant-state reproduction. While 7th-order accurate on smooth data, \texttt{bernstein6} is linear/unlimited inside $[0, \bar{q}_i]$ and can exhibit subcell Gibbs ringing near steep filaments.
+
+\subsection{5th-Order WENO-Z Conservative Partial Integral (\texttt{weno5})}
+To suppress Gibbs oscillations near steep gradients while retaining 5th-order accuracy, \texttt{weno5} forms three degree-2 candidate stencils:
+\begin{equation}
+S_0 = \{i-2, i-1, i\}, \qquad S_1 = \{i-1, i, i+1\}, \qquad S_2 = \{i, i+1, i+2\},
+\end{equation}
+with exact partial integrals $I_r(\theta)$ over $[0, \theta]$. Remarkably, for all $\theta \in (0, 1)$, the 5th-order (degree-4) central partial integral $I_{\mathrm{deg}4}(\theta) = \sum_{j=-2}^2 w_j(\theta)\bar{q}_{i+j}$ decomposes into a strictly positive convex combination of the three 3-point integrals:
+\begin{equation}
+d_0(\theta) = \frac{w_{-2}(\theta)}{c_{0,-2}(\theta)}, \qquad d_2(\theta) = \frac{w_{2}(\theta)}{c_{2,2}(\theta)}, \qquad d_1(\theta) = 1 - d_0(\theta) - d_2(\theta),
+\end{equation}
+with $\min_{\theta, r} d_r(\theta) \ge 0.100015 > 0$ and reconstruction error $\le 1.67\times 10^{-15}$. Using Jiang--Shu smoothness indicators $\beta_r$ and the Borges WENO-Z global indicator $\tau_5 = |\beta_0 - \beta_2|$, the nonlinear weights are:
+\begin{align}
+\beta_0 &= \tfrac{13}{12}(\bar{q}_{i-2} - 2\bar{q}_{i-1} + \bar{q}_i)^2 + \tfrac{1}{4}(\bar{q}_{i-2} - 4\bar{q}_{i-1} + 3\bar{q}_i)^2, \\
+\beta_1 &= \tfrac{13}{12}(\bar{q}_{i-1} - 2\bar{q}_i + \bar{q}_{i+1})^2 + \tfrac{1}{4}(\bar{q}_{i-1} - \bar{q}_{i+1})^2, \\
+\beta_2 &= \tfrac{13}{12}(\bar{q}_i - 2\bar{q}_{i+1} + \bar{q}_{i+2})^2 + \tfrac{1}{4}(3\bar{q}_i - 4\bar{q}_{i+1} + \bar{q}_{i+2})^2, \\
+\alpha_r &= d_r(\theta)\left(1 + \left(\frac{\tau_5}{\beta_r + 10^{-14}}\right)^2\right), \qquad \widetilde{L}_i = \frac{\sum_{r=0}^2 \alpha_r I_r(\theta)}{\sum_{r=0}^2 \alpha_r}.
+\end{align}
+
+\subsection{7th-Order Suresh--Huynh Monotonicity-Preserving (\texttt{mp7})}
+To combine 7th-order accuracy with non-oscillatory filament resolution, \texttt{mp7} starts from the degree-6 candidate $\widetilde{L}_i$ and defines the left and right subcell averages ($\theta > 0$):
+\begin{equation}
+q_L = \frac{\widetilde{L}_i}{\theta}, \qquad q_R = \frac{\bar{q}_i - \widetilde{L}_i}{1 - \theta}, \qquad \theta q_L + (1-\theta) q_R = \bar{q}_i.
+\end{equation}
+Using second differences $d_i = \bar{q}_{i+1} - 2\bar{q}_i + \bar{q}_{i-1}$ and the 4-argument minmod curvature $d_{i-1/2}^{M4} = \mathrm{minmod}(4d_{i-1}-d_i, 4d_i-d_{i-1}, d_{i-1}, d_i)$ ($\alpha_{\mathrm{MP}} = 4.0$), $q_L$ is tested against $q_{\mathrm{MP}} = \bar{q}_i + \mathrm{minmod}(\bar{q}_{i-1} - \bar{q}_i, \alpha_{\mathrm{MP}}(\bar{q}_i - \bar{q}_{i+1}))$. Only if $(q_L - \bar{q}_i)(q_L - q_{\mathrm{MP}}) > 10^{-14}$ is $q_L$ clamped to $[q_{\min}, q_{\max}]$ constructed from the midpoint average $q_{\mathrm{MD}}$ and large-curvature bound $q_{\mathrm{LC}} = \bar{q}_i + \tfrac{1}{2}(\bar{q}_i - \bar{q}_{i+1}) + \tfrac{4}{3}d_{i-1/2}^{M4}$ (and symmetrically for $q_R$). Because smooth local extrema satisfy the curvature bounds without triggering clamping, \texttt{mp7} achieves empirical order $7.6$--$7.9$ on smooth sine profiles while eliminating Gibbs ringing at discontinuities.
+
+\section{Algebraic Proofs of Positivity, Conservation, and Continuity}
+
+\begin{theorem}[Structural Positivity and Local Mass Conservation]
+Given nonnegative inputs $\bar{q}_i \ge 0$, define the shared donor-cell split:
+\begin{equation}
+L_i = \min\!\big(\bar{q}_i,\, \max(0, \widetilde{L}_i)\big), \qquad R_i = \bar{q}_i - L_i, \qquad \bar{q}_i^{\mathrm{new}} = R_{i+\rho} + L_{i+\rho+1}.
+\end{equation}
+Then:
+\begin{enumerate}
+\item \textbf{Strict Positivity:} Since $0 \le L_i \le \bar{q}_i$, both $L_i \ge 0$ and $R_i = \bar{q}_i - L_i \ge 0$, so $\bar{q}_i^{\mathrm{new}} \ge 0$ identically without post-step clipping.
+\item \textbf{Exact Periodic Mass Conservation:} Reindexing the periodic sum gives
+\begin{equation}
+\sum_{i=0}^{N-1} \bar{q}_i^{\mathrm{new}} = \sum_{i=0}^{N-1} R_{i+\rho} + \sum_{i=0}^{N-1} L_{i+\rho+1} = \sum_{i=0}^{N-1}(R_i + L_i) = \sum_{i=0}^{N-1} \bar{q}_i.
+\end{equation}
+\item \textbf{Exact Discrete Continuity:} During $x$-advection, $R_i$ shifts by $-\rho$ cells and $L_i$ shifts by $-(\rho+1)$ cells. Accumulating all face crossings in $O(N_x)$ via difference arrays yields the time-integrated current $J_{\mathrm{int}, i+1/2}$ satisfying $n_i^{\mathrm{new}} - n_i^{\mathrm{old}} = -(J_{\mathrm{int}, i+1/2} - J_{\mathrm{int}, i-1/2})/\Delta x$ to machine precision.
+\end{enumerate}
+\end{theorem}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=0.55cm and 0.9cm,
+  box/.style={rectangle,rounded corners=4pt,draw=navy,fill=pale,thick,minimum width=4.8cm,minimum height=0.85cm,align=center,font=\small},
+  smallbox/.style={rectangle,rounded corners=4pt,draw=tealc,fill=white,thick,minimum width=3.9cm,minimum height=0.75cm,align=center,font=\footnotesize},
+  arr/.style={-{Stealth[length=2.5mm]},thick,navy}
+]
+\node[box] (ic) {4-Point Gauss--Legendre FV Cell Averages\\$\bar{f}_{i,j}(0)$ on even or odd $N_x$};
+\node[box,below=of ic] (drift) {Zero-Transpose $x$-Advection (\texttt{advect\_x\_inplace})\\Periodic shared donor flux};
+\node[smallbox,right=1.1cm of drift] (amp) {Optional Amp\`ere Update\\$J_{\mathrm{int}} \to E_{\mathrm{Amp}}$};
+\node[box,below=of drift] (poisson) {Real-FFT Spectral Poisson Solve\\Check $|1-\langle n\rangle_x| < 5\times 10^{-9}$};
+\node[box,below=of poisson] (kick) {$v$-Advection (\texttt{advect\_v\_inplace})\\Zero-inflow open boundary};
+\node[box,below=of kick] (diag) {Fused Single-Pass Numba Diagnostics\\$M, P, W_K, W_E, C_2, S, \min f$, tail mass};
+
+\draw[arr] (ic) -- (drift);
+\draw[arr] (drift) -- (poisson);
+\draw[arr] (drift) -- (amp);
+\draw[arr] (poisson) -- (kick);
+\draw[arr] (kick) -- (diag);
+\draw[arr] (kick.west) -- ++(-0.8,0) |- node[pos=0.25,left,font=\footnotesize,align=right]{Next ABA\\stage} (drift.west);
+\draw[arr] (diag.east) -- ++(1.4,0) |- node[pos=0.25,right,font=\footnotesize,align=left]{Next $\Delta t$\\($t < T_{\mathrm{end}}$)} (drift.east |- ic.south);
+\end{tikzpicture}
+\caption{Merged symmetric ABA symplectic timestep pipeline (\texttt{ClassicalVPSolver}).}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=0.7cm,
+  box/.style={rectangle,rounded corners=4pt,draw=navy,fill=pale,thick,minimum width=3.8cm,minimum height=0.88cm,align=center,font=\footnotesize},
+  arr/.style={-{Stealth[length=2.5mm]},thick,navy}
+]
+\node[box] (q) {Donor Mean $\bar{q}_i \ge 0$\\Shift $\rho + \theta$};
+\node[box,right=of q] (recon) {Partial Integral $\widetilde{L}_i$\\(\texttt{bernstein6} / \texttt{weno5} / \texttt{mp7})};
+\node[box,right=of recon] (clamp) {Shared Donor Bound\\$L_i = \min(\bar{q}_i, \max(0, \widetilde{L}_i))$\\$R_i = \bar{q}_i - L_i$};
+\node[box,right=of clamp] (gather) {Destination Gather\\$\bar{q}_i^{\mathrm{new}} = R_{i+\rho} + L_{i+\rho+1}$};
+
+\draw[arr] (q) -- (recon);
+\draw[arr] (recon) -- (clamp);
+\draw[arr] (clamp) -- (gather);
+\end{tikzpicture}
+\caption{Shared-donor-flux remapping kernel.}
+\end{figure}
+
+% ============================================================================
+\chapter{Symplectic Operator Splitting \& Performance Engine}
+% ============================================================================
+
+\section{Merged ABA Composition and Runge--Kutta--Nystr\"om Splitting}
+
+Writing $\partial_t f = (\mathcal{A} + \mathcal{B})f$ with spatial drift $\mathcal{A} = -v\partial_x$ and velocity kick $\mathcal{B} = E[f]\partial_v$, a symmetric ABA step advances $\Delta t$ via
+\begin{equation}
+\Psi(\Delta t) = e^{a_{s+1}\Delta t\,\mathcal{A}} \prod_{m=s}^{1} \left(e^{b_m \Delta t\,\mathcal{B}}\,e^{a_m \Delta t\,\mathcal{A}}\right), \qquad \sum_{m=1}^{s+1} a_m = 1, \quad \sum_{m=1}^{s} b_m = 1.
+\end{equation}
+In the v1 conservative solver, 4th-order integration invoked three unmerged Strang steps ($w_1 = (2-2^{1/3})^{-1} \approx 1.3512$, $w_0 = 1 - 2w_1 \approx -1.7024$), executing 9 limited remaps per step with a large $-1.7024\Delta t$ backward excursion. Under nonlinear flux limiting, backward and forward steps do not cancel remapping diffusion---they compound it.
+
+In v2, adjacent $x$-drifts are merged into single advections, and four selectable splittings are provided:
+\begin{itemize}
+\item \textbf{\texttt{strang2}} ($s=1$, order 2): $a = (\tfrac{1}{2}, \tfrac{1}{2})$, $b = (1)$ (3 remaps/step).
+\item \textbf{\texttt{yoshida4}} ($s=3$, order 4): merged triple-Strang (7 remaps/step).
+\item \textbf{\texttt{rkn4}} ($s=6$, order 4, Blanes--Moan \texttt{SRKN6b}): Because exact velocity translation $e^{h\mathcal{B}}$ preserves electron density $n(x)$, the Vlasov--Poisson operators satisfy the Nystr\"om identity $[\mathcal{B}, [\mathcal{B}, [\mathcal{A}, \mathcal{B}]]] = 0$. Exploiting this eliminates the 3rd-order BCH errors using small weights $a = (0.08298, 0.39631, -0.03906, 0.11952, \dots)$, $b = (0.24530, 0.60487, -0.35017, \dots)$. On coupled weak Landau ($\Delta t \in \{0.5, 0.25, 0.125\}$, $64\times 512$), \texttt{rkn4} achieves order \textbf{4.093} with field difference $4.68\times 10^{-8}$ at $\Delta t=0.5$---\textbf{12,600$\times$ smaller} splitting error than \texttt{yoshida4} ($5.92\times 10^{-4}$).
+\item \textbf{\texttt{rkn6}} ($s=18$, order 6): 3-stage 5th-root symmetric composition of \texttt{rkn4} with merged $x$-drifts.
+\end{itemize}
+
+\section{Zero-Transpose Ping-Pong Buffers and Fused Diagnostics}
+
+Legacy $x$-advection executed \texttt{translate(f.T, ...).T}, allocating and transposing the full $(N_x, N_v)$ array twice per substep. \texttt{ClassicalVPSolver} eliminates all per-step allocations using two pre-allocated ping-pong buffers (\texttt{\_buf\_a}, \texttt{\_buf\_b}), a column-parallel Numba kernel \texttt{advect\_x\_inplace} operating directly along axis 0, and a single-pass parallel reduction kernel \texttt{fast\_diagnostics\_kernel} that computes density, mass, momentum, kinetic/electric energy, $C_2$, entropy, negativity, and tail mass in one pass over memory.
+
+% ============================================================================
+\chapter{Verification Ladder \& Classical Physics Benchmarks}
+% ============================================================================
+
+\section{51-Test Regression Suite}
+
+All \textbf{51 / 51 unit and integration tests} pass with 0 failures and 0 errors (\texttt{tests.json}):
+\begin{itemize}
+\item \textbf{Baseline Analytic & Additional Tests (20 tests):} Poisson sign/amplitude, phase/mode scaling, neutrality failure enforcement, equilibrium invariance, spatial reversibility, free-streaming recurrence, Maxwellian moments, and Penrose cutoffs.
+\item \textbf{Legacy Conservative Tests (11 tests):} Random/compact/integer remaps, 7th-order smooth translation, positivity, and Strang2/Yoshida4 orders.
+\item \textbf{v2 Numba Transport Tests (6 tests):} Equivalence with legacy \texttt{bernstein6} on odd/even grids ($<10^{-14}$), exact discrete continuity $\Delta n = -\nabla\cdot J_{\mathrm{int}}$, smooth orders ($>4.8$ for \texttt{weno5}, $>6.5$ for \texttt{mp7}), non-oscillatory composite step/triangle/Gaussian advection over 600 steps, GL4 Maxwellian $C_2$ accuracy ($5.29\times 10^{-10}$ at $N_v=128$), and zero-transpose speedup.
+\item \textbf{v2 Splitting, Benchmark & Coupled Solver Tests (14 tests):} Pendulum orders ($2, 4, 4, 6$), odd/even \texttt{rfft} Poisson, multi-Maxwellian dispersion/Penrose roots, traveling-wave fitter, coupled VP orders, Amp\`ere consistency, bump-on-tail, plasma echo, and BGK vortex merging.
+\end{itemize}
+
+\section{Linear Kinetic Benchmark Results}
+
+Table~\ref{tab:linear_v2} summarizes the solver's (\texttt{mp7+rkn4}) linear kinetic benchmarks across Landau damping ($k=0.2$--$0.5$), symmetric two-stream ($k=0.3$), and asymmetric bump-on-tail ($k=0.3, \eta=0.1, v_b=4.5, \sigma_b=0.5$), all agreeing closely with exact kinetic dispersion roots.
+
+\begin{table}[H]
+\centering
+\caption{Linear Landau damping, two-stream, and bump-on-tail growth against exact kinetic dispersion roots.}
+\label{tab:linear_v2}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccr@{}}
+\toprule
+Benchmark & Theory $(\omega_r, \gamma)$ & Measured $(\omega_r, \gamma)$ & Rel. $\gamma$ Err & Rel. $\omega_r$ Err & Status \\
+\midrule
+Landau $k=0.2$ & $(1.0639843, -5.5107\times 10^{-5})$ & $(1.0639915, -5.5170\times 10^{-5})$ & $1.129\times 10^{-3}$ & $6.716\times 10^{-6}$ & PASS \\
+Landau $k=0.3$ & $(1.1598465, -1.2620\times 10^{-2})$ & $(1.1598669, -1.2624\times 10^{-2})$ & $3.058\times 10^{-4}$ & $1.757\times 10^{-5}$ & PASS \\
+Landau $k=0.4$ & $(1.2850570, -6.6128\times 10^{-2})$ & $(1.2850833, -6.6143\times 10^{-2})$ & $2.298\times 10^{-4}$ & $2.052\times 10^{-5}$ & PASS \\
+Landau $k=0.5$ & $(1.4156619, -1.5336\times 10^{-1})$ & $(1.4156955, -1.5339\times 10^{-1})$ & $1.687\times 10^{-4}$ & $2.372\times 10^{-5}$ & PASS \\
+Two-Stream ($k=0.3$) & $(0.0, 0.3199906)$ & $(0.0, 0.3199721)$ & $5.772\times 10^{-5}$ & --- & PASS \\
+Bump-on-Tail ($k=0.3$) & $(1.0012179, 0.1980980)$ & $(1.0013805, 0.1977879)$ & $1.565\times 10^{-3}$ & $1.624\times 10^{-4}$ & PASS \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\section{Plasma Echo, Bump-on-Tail, BGK Coalescence & Amp\`ere Consistency}
+
+\begin{itemize}
+\item \textbf{Spatial Plasma Echo ($m_1=1, m_2=3, \tau=8.0, t_{\mathrm{echo,th}}=12.0$):} Launching mode $m_1=1$ at $t=0$ and pulsing $m_2=3$ at $\tau=8.0$ yields a sharp echo peak in $m=2$ at $t = 13.150$ with $22.6\times$ prominence above the pre-echo floor, identical at $N_v=1024$ ($T_R = 268.1$) and $N_v=2048$ ($T_R = 536.2$).
+\item \textbf{Bump-on-Tail ($k_c = 0.483152$):} Clean exponential growth of the traveling unstable mode followed by nonlinear trapping saturation and beam plateau formation.
+\item \textbf{BGK Vortex Coalescence ($m=2$ + $m=1$ subharmonic):} Primary 2-hole saturation occurs at $t=18.65$ ($|\widehat{E}_2|=0.3832$), followed by subharmonic crossover at $t=30.85$ and merging into a single BGK hole with peak $|\widehat{E}_1|=0.2933$.
+\item \textbf{Amp\`ere vs.\ Poisson Consistency:} Through $T=10$ nonlinear Landau ($\alpha=0.5$), $\max \mathrm{RMS}(E_{\mathrm{Poisson}} - E_{\mathrm{Amp\grave{e}re}}) = 2.058\times 10^{-4}$.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.76\textwidth]{plasma_echo.png}
+\caption{Spatial plasma echo at $m=2$ well before discrete velocity recurrence ($T_R = 536.2$).}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.94\textwidth]{bump_on_tail.png}
+\caption{Bump-on-tail instability ($\eta=0.1, v_b=4.5, \sigma_b=0.5, k=0.3$): linear growth and nonlinear trapping.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.94\textwidth]{vortex_merging.png}
+\caption{Multi-vortex BGK coalescence: primary $m=2$ hole saturation followed by $m=1$ subharmonic pairing.}
+\end{figure}
+
+% ============================================================================
+\chapter{Extended Nonlinear Convergence Analysis}
+% ============================================================================
+
+\section{Independent 4-Factor Convergence ($256\times 2048$, \texttt{MP7+RKN4})}
+
+To separate spatial, velocity, temporal, and domain-truncation errors honestly, we perform four independent one-factor refinements ($\Delta t/2$, $2N_x$, $2N_v$, and $1.25 v_{\max}$ at fixed $\Delta v$). Distribution differences are measured on the finer reference grid under both initial-seed normalization $D_0(t) = \|f_r(t) - f_c(t)\|/\|f_r(0) - M\|$ and evolved-perturbation normalization $D_g(t) = \|f_r(t) - f_c(t)\|/\|f_r(t) - M\|$.
+
+\begin{table}[H]
+\centering
+\caption{Independent refinement differences for Nonlinear Landau ($T=40$) and Two-Stream ($T=60$).}
+\small
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Study & Refinement & Mode Diff & Field RMS Diff & Dist. $D_0$ & Dist. $D_g$ \\
+\midrule
+Nonlinear Landau ($T=40$) & \texttt{domain} ($v_{\max}=11.25$) & $7.212\times 10^{-9}$ & $3.291\times 10^{-8}$ & $1.804\times 10^{-5}$ & $1.345\times 10^{-5}$ \\
+Nonlinear Landau ($T=40$) & \texttt{space} ($512\times 2048$) & $2.413\times 10^{-5}$ & $2.816\times 10^{-5}$ & $7.092\times 10^{-3}$ & $5.286\times 10^{-3}$ \\
+Nonlinear Landau ($T=40$) & \texttt{time} ($\Delta t=0.025$) & $5.814\times 10^{-5}$ & $6.269\times 10^{-5}$ & $5.684\times 10^{-3}$ & $4.238\times 10^{-3}$ \\
+Nonlinear Landau ($T=40$) & \texttt{velocity} ($256\times 4096$) & $5.611\times 10^{-5}$ & $8.188\times 10^{-5}$ & $4.586\times 10^{-2}$ & $3.442\times 10^{-2}$ \\
+\midrule
+Two-Stream ($T=60$) & \texttt{domain} ($v_{\max}=11.25$) & $1.741\times 10^{-5}$ & $3.940\times 10^{-5}$ & $1.099\times 10^{0}$ & $7.825\times 10^{-4}$ \\
+Two-Stream ($T=60$) & \texttt{space} ($512\times 2048$) & $1.412\times 10^{-2}$ & $2.031\times 10^{-2}$ & $2.419\times 10^{2}$ & $2.046\times 10^{-1}$ \\
+Two-Stream ($T=60$) & \texttt{time} ($\Delta t=0.025$) & $1.599\times 10^{-3}$ & $2.731\times 10^{-3}$ & $2.153\times 10^{1}$ & $1.940\times 10^{-2}$ \\
+Two-Stream ($T=60$) & \texttt{velocity} ($256\times 4096$) & $2.650\times 10^{-4}$ & $4.168\times 10^{-4}$ & $7.096\times 10^{0}$ & $1.183\times 10^{-2}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.94\textwidth]{convergence_curves.png}
+\caption{Time-evolution of evolved-perturbation distribution difference $D_g(t)$ across all 4 refinements.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{nonlinear_landau.png}
+\caption{Nonlinear Landau damping ($T=40$, $512\times 2048$): electric mode, invariant drifts, neutrality, and final $f(x,v)$.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{two_stream.png}
+\caption{Two-stream saturation ($T=60$, $512\times 2048$): electric mode, invariant drifts, neutrality, and final $f(x,v)$.}
+\end{figure}
+
+\subsection{Interpretation of Late-Time Filamentation Limits}
+For nonlinear Landau ($\alpha=0.5, k=0.5$), the electric field is converged across all four refinements ($<8.2\times 10^{-5}$) through $T=40$, and the full phase-space distribution is converged ($<1\%$) through $t=25.0$ on $256\times 2048$ (up from $T=20.0$ in v1). Beyond $t=25$, fine trapped-particle filaments cascade below $\Delta v = 0.00879$, causing the velocity-refinement difference to reach $3.44\%$ at $T=40$. Similarly, in $T=60$ two-stream saturation, positivity ($\min f = 0$) and neutrality ($6.66\times 10^{-16}$) hold throughout, while sub-grid filamentation produces a $10.97\%$ $C_2$ drift at $256\times 2048$---demonstrating why positivity alone never substitutes for independent distribution refinement.
+
+% ============================================================================
+\chapter{Practical Reproduction Guide \& Conclusions}
+% ============================================================================
+
+\section{Reproducing Runs from the CLI}
+From the repository root using the configured Python environment:
+\begin{itemize}
+\item \textbf{Run Standalone Test Suite:}
+\begin{verbatim}
+python tests/test_suite.py
+\end{verbatim}
+\item \textbf{Run a Single Simulation:}
+\begin{verbatim}
+python scripts/run_simulation.py \
+  --case nonlinear_landau --nx 256 --nv 2048 --remap-scheme mp7 \
+  --splitting rkn4 --output results/my_run
+\end{verbatim}
+\end{itemize}
+
+\section{Conclusions}
+The upgraded \texttt{ClassicalVPSolver} delivers a mathematically grounded, reproducible, and fast pure-classical 1D1V Vlasov--Poisson solver. By uniting 4-point Gauss--Legendre finite-volume cell averages, non-oscillatory positivity-preserving shared-flux remapping (\texttt{mp7}, \texttt{weno5}), merged symplectic Runge--Kutta--Nystr\"om splitting (\texttt{rkn4}, \texttt{rkn6}), and zero-transpose Numba kernels, it passes all 51 verification tests, reproduces linear Landau, two-stream, bump-on-tail, plasma echo, and BGK vortex-merging physics, and provides honest, refinement-bounded nonlinear phase-space diagnostics.
+
+% ============================================================================
+\appendix
+\chapter{Step-by-Step Worked Mathematical Derivations}
+% ============================================================================
+
+To make this study report completely self-contained for students and engineers, this appendix writes out every intermediate algebraic step of the core physical and numerical derivations referenced in Chapters~1--7.
+
+\section{Step-by-Step: Bohm--Gross Fluid Dispersion Relation ($q=0$)}
+
+Start from the 1D three-moment fluid hierarchy (Chapter~2) with adiabatic closure $q = 0$:
+\begin{align}
+\partial_t n + \partial_x (n u) &= 0, \\
+\partial_t u + u\,\partial_x u + \frac{1}{n}\partial_x p &= -E, \\
+\partial_t p + u\,\partial_x p + 3 p\,\partial_x u &= 0, \\
+\partial_x E &= 1 - n.
+\end{align}
+\textbf{Step 1 (Linearize around uniform Maxwellian):} Set $n = 1 + n_1$, $u = u_1$, $p = 1 + p_1$, and $E = E_1$ where $(n_1, u_1, p_1, E_1)$ are small perturbations of order $\epsilon \ll 1$. Dropping all $O(\epsilon^2)$ products gives:
+\begin{align}
+\partial_t n_1 + \partial_x u_1 &= 0, \\
+\partial_t u_1 + \partial_x p_1 &= -E_1, \\
+\partial_t p_1 + 3\,\partial_x u_1 &= 0, \\
+\partial_x E_1 &= -n_1.
+\end{align}
+\textbf{Step 2 (Substitute plane-wave ansatz $e^{i(kx - \omega t)}$):} Replace $\partial_t \to -i\omega$ and $\partial_x \to i k$:
+\begin{align}
+-i\omega n_1 + i k u_1 &= 0 \implies n_1 = \frac{k}{\omega} u_1, \\
+-i\omega p_1 + 3 i k u_1 &= 0 \implies p_1 = \frac{3k}{\omega} u_1, \\
+i k E_1 &= -n_1 \implies E_1 = \frac{i}{k} n_1 = \frac{i}{\omega} u_1.
+\end{align}
+\textbf{Step 3 (Eliminate into the momentum equation):} Substitute $p_1$ and $E_1$ into $-i\omega u_1 + i k p_1 = -E_1$:
+\begin{equation}
+-i\omega u_1 + i k \left(\frac{3k}{\omega} u_1\right) = -\frac{i}{\omega} u_1.
+\end{equation}
+Multiplying through by $i\omega$ and assuming $u_1 \neq 0$ yields the Bohm--Gross dispersion relation:
+\begin{equation}
+\omega^2 = 1 + 3k^2.
+\end{equation}
+Notice that $\omega = \pm\sqrt{1 + 3k^2}$ is purely real for every $k$: without the kinetic heat-flux closure $q \neq 0$ (or full Vlasov velocity space), there is no resonant wave--particle damping.
+
+\section{Step-by-Step: The Penrose Instability Criterion}
+
+Consider a general smooth equilibrium $f_0(v)$ with a local minimum at $v = v_m$ ($f_0'(v_m) = 0$, $f_0''(v_m) > 0$). We seek the marginal stability boundary where an unstable root $\omega = \omega_r + i\gamma$ crosses from $\gamma > 0$ to $\gamma = 0^+$.
+
+\textbf{Step 1 (Apply Plemelj formula as $\gamma \to 0^+$):} For real $v_\phi = \omega_r / k$,
+\begin{equation}
+\lim_{\gamma \to 0^+} \int_{-\infty}^{\infty} \frac{f_0'(v)}{v - v_\phi - i\gamma/k}\,dv = \mathcal{P}\int_{-\infty}^{\infty} \frac{f_0'(v)}{v - v_\phi}\,dv + i\pi f_0'(v_\phi).
+\end{equation}
+Substituting into $\varepsilon(k, \omega) = 1 - \frac{1}{k^2}\int \frac{f_0'(v)}{v - \omega/k}\,dv = 0$:
+\begin{equation}
+\varepsilon_r = 1 - \frac{1}{k^2}\mathcal{P}\int_{-\infty}^{\infty} \frac{f_0'(v)}{v - v_\phi}\,dv = 0, \qquad
+\varepsilon_i = -\frac{\pi}{k^2} f_0'(v_\phi) = 0.
+\end{equation}
+\textbf{Step 2 (Set imaginary part to zero):} $\varepsilon_i = 0$ forces $f_0'(v_\phi) = 0$, so the marginal phase velocity must sit at a stationary point $v_\phi = v_m$.
+
+\textbf{Step 3 (Integrate real part by parts):} Rewrite $f_0'(v) = \frac{d}{dv}[f_0(v) - f_0(v_m)]$. Since $f_0(v) - f_0(v_m) = O((v - v_m)^2)$ near $v = v_m$, the boundary and pole terms vanish:
+\begin{equation}
+\mathcal{P}\int_{-\infty}^{\infty} \frac{f_0'(v)}{v - v_m}\,dv
+= \left[\frac{f_0(v) - f_0(v_m)}{v - v_m}\right]_{-\infty}^{\infty} + \int_{-\infty}^{\infty} \frac{f_0(v) - f_0(v_m)}{(v - v_m)^2}\,dv
+= \int_{-\infty}^{\infty} \frac{f_0(v) - f_0(v_m)}{(v - v_m)^2}\,dv \equiv K(v_m).
+\end{equation}
+Thus marginal stability occurs at $k^2 = K(v_m)$, and a Nyquist winding-number argument confirms that modes with $k^2 < K(v_m)$ are linearly unstable. Note also that the integrand is smooth at $v = v_m$, with limiting value $\lim_{v \to v_m} \frac{f_0(v) - f_0(v_m)}{(v - v_m)^2} = \frac{1}{2}f_0''(v_m)$, which is used directly in \texttt{penrose\_stability\_analysis()}.
+
+\section{Step-by-Step: Nonlinear Spatial Plasma Echo Timing}
+
+Why does an echo appear specifically at $t_{\mathrm{echo}} = \frac{k_2}{k_2 - k_1}\tau$? Follow the phase evolution analytically:
+
+\textbf{Step 1 (First pulse at $t = 0$):} Perturb $M(v)$ by $\alpha_1 \cos(k_1 x)$. After the electric field $E_1(x,t)$ Landau-damps away for $t \gg |\gamma_1|^{-1}$, the distribution retains a ballistic free-streaming memory:
+\begin{equation}
+f_1(x,v,t) \propto \alpha_1 \tilde{g}_1(v)\,e^{i k_1 (x - v t)} + \text{c.c.}
+\end{equation}
+Integrating over $v$ cancels this perturbation via phase mixing, so $E_1 \to 0$.
+
+\textbf{Step 2 (Second pulse at $t = \tau$):} Apply a second impulse at wavenumber $k_2 > k_1$, creating a field $E_2(x, \tau) \propto \alpha_2 \sin(k_2 x)$. Through the nonlinear Vlasov acceleration term $-E_2\,\partial_v f_1$, the $k_2$ field acts on the velocity derivative $\partial_v f_1 \propto (-i k_1 t)\alpha_1 e^{i k_1(x - vt)}$:
+\begin{equation}
+\delta f_{\mathrm{beat}}(x,v,t > \tau) \propto \alpha_1 \alpha_2\,\big[e^{-i k_2 x} \cdot e^{i k_1 x - i k_1 v t}\big]\,\text{propagated from } \tau \text{ to } t.
+\end{equation}
+Specifically, at $t = \tau$, the beat mode at $k_3 = k_2 - k_1$ acquires spatial phase $e^{i(k_2 - k_1)x}$ and velocity-dependent phase $e^{i k_1 v \tau}$ (from the first wave's phase $-k_1 v \tau$ conjugated by the $-k_2$ sideband).
+
+\textbf{Step 3 (Free streaming for $t > \tau$):} For $t > \tau$, particles stream at $x \to x - v(t - \tau)$, so the beat component evolves with total phase:
+\begin{equation}
+\Phi(x,v,t) = (k_2 - k_1)x - (k_2 - k_1)v(t - \tau) + k_1 v \tau = (k_2 - k_1)x - v\big[(k_2 - k_1)t - k_2 \tau\big].
+\end{equation}
+The velocity-dependent phase factor vanishes identically across \emph{all} velocities $v$ simultaneously when $(k_2 - k_1)t - k_2 \tau = 0$, i.e.,
+\begin{equation}
+t_{\mathrm{echo}} = \frac{k_2}{k_2 - k_1}\,\tau.
+\end{equation}
+At $t = t_{\mathrm{echo}}$, all particles re-align in phase, producing a macroscopic density and electric-field spike in mode $m_3 = m_2 - m_1$ before dispersing again for $t > t_{\mathrm{echo}}$.
+
+\section{Step-by-Step: Baker--Campbell--Hausdorff (BCH) Splitting Analysis}
+
+Let $S_2(h) = e^{\frac{h}{2}\mathcal{A}} e^{h\mathcal{B}} e^{\frac{h}{2}\mathcal{A}}$. Using the symmetric BCH formula:
+\begin{equation}
+\ln S_2(h) = h(\mathcal{A} + \mathcal{B}) + h^3\left(-\frac{1}{24}[\mathcal{A},[\mathcal{A},\mathcal{B}]] + \frac{1}{12}[\mathcal{B},[\mathcal{B},\mathcal{A}]]\right) + O(h^5).
+\end{equation}
+Because $S_2(h)$ is time-symmetric ($S_2(-h) S_2(h) = I$), all even powers of $h$ vanish automatically, leaving local error $O(h^3)$ and global error $O(h^2)$.
+
+For Yoshida4, composing $S_4(h) = S_2(w_1 h) S_2(w_0 h) S_2(w_1 h)$ cancels the $h^3$ term for \emph{arbitrary} operators $\mathcal{A}, \mathcal{B}$ provided $2w_1 + w_0 = 1$ and $2w_1^3 + w_0^3 = 0$, yielding $w_1 = (2 - 2^{1/3})^{-1} \approx 1.3512$ and $w_0 \approx -1.7024$.
+
+For Vlasov--Poisson, $\mathcal{A} = -v\partial_x$ and $\mathcal{B} = E[f]\partial_v$. Notice that applying $\mathcal{B}$ twice in $[\mathcal{B}, [\mathcal{B}, [\mathcal{A}, \mathcal{B}]]]$ differentiates only in $v$ while $E[f]$ depends only on $x$ and $n(x) = \int f\,dv$ is invariant under $e^{h\mathcal{B}}$. Consequently, the RKN commutator $[\mathcal{B}, [\mathcal{B}, [\mathcal{A}, \mathcal{B}]]]$ vanishes identically. This relaxes the 4th-order conditions enough that Blanes--Moan \texttt{SRKN6b} ($s=6$ stages) achieves 4th-order accuracy with small weights ($|w| \le 0.605$) and a $12,600\times$ smaller error constant than Yoshida4 on weak Landau damping.
+
+% ============================================================================
+\chapter{Formula \& Verification Quick-Reference Card}
+% ============================================================================
+
+\begin{table}[H]
+\centering
+\caption{Master physical, analytical, and numerical quick-reference table.}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Quantity & Exact Formula / Value & Chapter / Verification \\
+\midrule
+Normalized Vlasov--Poisson & $\partial_t f + v\partial_x f - E\partial_v f = 0,\; \partial_x E = 1 - n$ & Ch.~1 \\
+Normalized Maxwellian & $M(v) = (2\pi)^{-1/2} e^{-v^2/2}$ ($\sigma = 1$) & Ch.~1 \\
+Initial field ($1+\alpha\cos kx$) & $\max|E| = \alpha/k,\; |\widehat{E}_1(0)| = \alpha/(2k),\; W_E(0) = \alpha^2 L / (4k^2)$ & Ch.~3 \\
+Weak Landau ($k=0.5$) & $\omega_r = 1.4156619,\; \gamma = -0.1533595$ & Ch.~3, 8 \\
+Two-Stream ($v_0=2,\sigma=0.5,k=0.3$) & $\gamma = 0.3199906,\; k_c = 0.5713$ & Ch.~3, 8 \\
+Bump-on-Tail ($\eta=0.1,v_b=4.5,\sigma_b=0.5$) & $\omega_r = 1.0012179,\; \gamma = 0.1980980,\; k_c = 0.483152$ & Ch.~3, 8 \\
+Free-streaming & $|\widehat{n}_k(t)|/|\widehat{n}_k(0)| = e^{-k^2 t^2 / 2},\; T_R = 2\pi/(k\Delta v)$ & Ch.~3, 8 \\
+Trapping & $\omega_b = \sqrt{k E_0},\; \Delta v_{\mathrm{trap}} = 2\omega_b/k$ & Ch.~4 \\
+Spatial plasma echo & $t_{\mathrm{echo}} = \frac{k_2}{k_2 - k_1}\tau,\; k_{\mathrm{echo}} = k_2 - k_1$ & Ch.~4, App.~A \\
+Donor flux positivity & $L_i = \min(\bar{q}_i, \max(0, \widetilde{L}_i)),\; R_i = \bar{q}_i - L_i$ & Ch.~6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================================================================
+\chapter{Worked Numerical Example \& Complete Test Inventory}
+% ============================================================================
+
+\section{Worked Numerical Example: 4-Cell Periodic Donor-Flux Remap}
+
+To make the shared-donor-flux algorithm concrete, consider a 4-cell periodic row $\bar{q} = [0.20,\, 0.60,\, 0.80,\, 0.40]$ (total mass $= 2.00$) shifted by $\delta = 0.30$ ($\rho = 0$, $\theta = 0.30$). Suppose the local polynomial reconstruction produces candidate left partial masses $\widetilde{L} = [0.05,\, 0.18,\, 0.25,\, 0.12]$.
+\begin{enumerate}
+\item \textbf{Check Positivity Bounds $0 \le L_i \le \bar{q}_i$:} Every candidate already satisfies $0 \le \widetilde{L}_i \le \bar{q}_i$, so $L = [0.05,\, 0.18,\, 0.25,\, 0.12]$.
+\item \textbf{Compute Complementary Right Portions $R_i = \bar{q}_i - L_i$:}
+\begin{equation}
+R = [0.15,\, 0.42,\, 0.55,\, 0.28].
+\end{equation}
+\item \textbf{Gather Destination Cells $\bar{q}_i^{\mathrm{new}} = R_{i+\rho} + L_{(i+\rho+1)\bmod 4}$:}
+\begin{align}
+\bar{q}_0^{\mathrm{new}} &= R_0 + L_1 = 0.15 + 0.18 = 0.33, \\
+\bar{q}_1^{\mathrm{new}} &= R_1 + L_2 = 0.42 + 0.25 = 0.67, \\
+\bar{q}_2^{\mathrm{new}} &= R_2 + L_3 = 0.55 + 0.12 = 0.67, \\
+\bar{q}_3^{\mathrm{new}} &= R_3 + L_0 = 0.28 + 0.05 = 0.33.
+\end{align}
+\end{enumerate}
+Summing the updated row gives $0.33 + 0.67 + 0.67 + 0.33 = 2.00$, preserving total mass identically while every cell remains strictly nonnegative. Even if an extreme oscillation caused $\widetilde{L}_0 = -0.10$ or $\widetilde{L}_0 = 0.25 > \bar{q}_0$, clamping $L_0 \in [0, 0.20]$ before computing $R_0 = \bar{q}_0 - L_0$ guarantees that both mass conservation and nonnegativity remain exact.
+
+\section{Complete 51-Test Verification Inventory}
+
+\begin{table}[H]
+\centering
+\caption{All 51 passing tests in \texttt{verify\_classical\_v2.py --section tests}.}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lll@{}}
+\toprule
+Suite & Test Count & Verified Scope \\
+\midrule
+\texttt{AnalyticTests} (\texttt{verify\_solver.py}) & 14 & Grid, Poisson sign/mode/residual, neutrality error, shifts, moments, roots \\
+\texttt{AdditionalTests} (\texttt{milestone1.py}) & 6 & Phase/mode energy, free-streaming, reversibility, $C_2$/entropy, Penrose \\
+\texttt{RemapTests} (\texttt{test\_conservative.py}) & 5 & Random/compact/integer remaps, 7th-order smooth shift, negative input guard \\
+\texttt{PositiveVPTests} (\texttt{test\_conservative.py}) & 6 & Initial field, $v$-shift sign, equilibrium, Gaussian decay, nonlinear positivity, orders \\
+\texttt{ClassicalTransportTests} & 6 & Zero-transpose equivalence, discrete continuity, \texttt{weno5}/\texttt{mp7} orders, TV, GL4, speedup \\
+\texttt{ClassicalSplittingTests} & 4 & ABA symmetry, pendulum orders ($2,4,4,6$), odd/even \texttt{rfft}, 8 FV ICs \\
+\texttt{ClassicalBenchmarksTests} & 6 & Dispersion Table 2, Penrose Table 4, bump-on-tail, fitter, echo/merging, grid compare \\
+\texttt{ClassicalSolverTests} & 4 & Coupled VP orders, Amp\`ere consistency, Landau+bump-on-tail, echo+vortex merging \\
+\midrule
+\textbf{Total} & \textbf{51} & \textbf{0 failures, 0 errors} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\section{Solver Architecture Summary Table}
+
+\begin{table}[H]
+\centering
+\caption{Summary of solver modules in \texttt{vlasov\_classical\_thesis/}.}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}ll@{}}
+\toprule
+File & Role \\
+\midrule
+\texttt{src/transport.py} & Zero-transpose Numba \texttt{bernstein6}/\texttt{weno5}/\texttt{mp7} kernels, continuity flux, GL4 diagnostics \\
+\texttt{src/splitting.py} & Merged ABA splittings (\texttt{strang2}, \texttt{yoshida4}, \texttt{rkn4}, \texttt{rkn6}), \texttt{rfft} Poisson, GL4 ICs \\
+\texttt{src/benchmarks.py} & Multi-Maxwellian dispersion, Penrose stability, mode fitters, echo/merging, grid compare \\
+\texttt{src/solver.py} & Unified \texttt{ClassicalConfig}, \texttt{ClassicalVPSolver}, \texttt{run\_classical}, \texttt{summarize\_classical} \\
+\texttt{scripts/run\_simulation.py} & Single-trajectory CLI with plot and JSON summary output \\
+\texttt{tests/test\_suite.py} & Standalone unit and integration test suite \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\end{document}

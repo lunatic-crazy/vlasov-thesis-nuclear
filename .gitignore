@@ -1,0 +1,22 @@
+# Python & Numba caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.nbi
+*.nbc
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+build/
+dist/
+
+# LaTeX build artifacts (keep .tex and compiled .pdf)
+thesis/*.aux
+thesis/*.log
+thesis/*.out
+thesis/*.toc
+thesis/*.synctex.gz
+
+# Large raw simulation outputs
+results/runs/
+*.npz
